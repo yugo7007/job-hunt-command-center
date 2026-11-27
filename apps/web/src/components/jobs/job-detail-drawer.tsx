@@ -12,9 +12,13 @@ import {
   Clock,
   CheckCircle2,
   Sparkles,
+  Download,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteJob, updateJobDetails } from "@/lib/api/jobs";
+import { generateResumeForJob } from "@/lib/api/resumes";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { JOB_STATUS_OPTIONS, type JobStatus, type JobWithDetails } from "@/lib/types";
 
 interface AiMatchData {
@@ -49,6 +53,8 @@ export function JobDetailDrawer({
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [latestResumeId, setLatestResumeId] = useState<string | null>(null);
+  const [generatingResume, setGeneratingResume] = useState(false);
 
   useEffect(() => {
     if (!job) return;
@@ -62,6 +68,21 @@ export function JobDetailDrawer({
     setNotes(job.notes);
     setFollowUpDate(job.follow_up_date ? job.follow_up_date.slice(0, 10) : "");
     setConfirmDelete(false);
+    setLatestResumeId(null);
+
+    if (isSupabaseConfigured()) {
+      const supabase = createClient();
+      supabase
+        .from("resumes")
+        .select("id")
+        .eq("job_id", job.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data?.id) setLatestResumeId(data.id);
+        });
+    }
   }, [job]);
 
   useEffect(() => {
@@ -168,21 +189,60 @@ export function JobDetailDrawer({
                 Applied {format(new Date(job.applied_at), "MMM d, yyyy")}
               </span>
             )}
-            <span
-              className={`inline-flex items-center gap-1 font-medium ${
-                job.has_resume ? "text-emerald-600" : "text-muted-foreground"
-              }`}
-            >
-              {job.has_resume ? (
-                <>
+            <div className="flex flex-wrap items-center gap-2 w-full pt-1">
+              {job.has_resume || latestResumeId ? (
+                <span className="inline-flex items-center gap-1 font-medium text-emerald-600">
                   <CheckCircle2 className="h-3.5 w-3.5" /> Tailored resume ready
-                </>
+                </span>
               ) : (
-                <>
-                  <FileText className="h-3.5 w-3.5" /> Resume tailor ready in Phase 4
-                </>
+                <span className="inline-flex items-center gap-1 text-muted-foreground">
+                  <FileText className="h-3.5 w-3.5" /> No tailored resume yet
+                </span>
               )}
-            </span>
+
+              <div className="ml-auto flex items-center gap-2">
+                {latestResumeId && (
+                  <a
+                    href={`/api/resumes/${latestResumeId}/pdf`}
+                    className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent"
+                  >
+                    <Download className="h-3 w-3" />
+                    Download PDF
+                  </a>
+                )}
+                <button
+                  type="button"
+                  disabled={generatingResume}
+                  onClick={async () => {
+                    setGeneratingResume(true);
+                    try {
+                      const created = await generateResumeForJob(job.id);
+                      setLatestResumeId(created.id);
+                      onUpdated({ ...job, has_resume: true });
+                      toast.success("Tailored resume PDF generated");
+                    } catch (err) {
+                      toast.error(
+                        err instanceof Error ? err.message : "Failed to generate resume."
+                      );
+                    } finally {
+                      setGeneratingResume(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                >
+                  {generatingResume ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3 w-3" />
+                  )}
+                  {generatingResume
+                    ? "Tailoring..."
+                    : job.has_resume || latestResumeId
+                      ? "Regenerate Resume"
+                      : "Generate Tailored Resume"}
+                </button>
+              </div>
+            </div>
           </div>
 
           {(() => {

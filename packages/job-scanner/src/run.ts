@@ -1,10 +1,14 @@
 import fs from "fs";
 import path from "path";
-import { createClient } from "@supabase/supabase-js";
-import { JobMatcher, type MatchResult } from "ai-engine";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { JobMatcher, ResumeTailor, type MatchResult } from "ai-engine";
+import { PDFGenerator, mergeTailoredResume } from "pdf-generator";
 import { JobScanner } from "./scanner";
 import { generateJobHash } from "./deduplicator";
 import type { JobResult, ScanConfig } from "./types";
+
+const RESUMES_BUCKET = "resumes";
+const BASE_RESUME_STORAGE_PATH = "base/base-resume.json";
 
 const DEFAULT_CONFIG: ScanConfig = {
   keywords: [
@@ -80,7 +84,9 @@ function loadRootEnvLocal(): void {
   }
 }
 
-function loadCandidateProfile(): Record<string, unknown> {
+async function loadCandidateProfile(
+  supabase: SupabaseClient | null
+): Promise<{ profile: Record<string, unknown>; isFullResume: boolean }> {
   const resumeCandidates = [
     path.resolve(process.cwd(), "data/base-resume.json"),
     path.resolve(process.cwd(), "../../data/base-resume.json"),
@@ -89,17 +95,41 @@ function loadCandidateProfile(): Record<string, unknown> {
   for (const p of resumeCandidates) {
     if (fs.existsSync(p)) {
       console.log(`Loaded candidate profile from ${path.basename(p)}`);
-      return JSON.parse(fs.readFileSync(p, "utf8")) as Record<string, unknown>;
+      return {
+        profile: JSON.parse(fs.readFileSync(p, "utf8")) as Record<string, unknown>,
+        isFullResume: true,
+      };
+    }
+  }
+
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.storage
+        .from(RESUMES_BUCKET)
+        .download(BASE_RESUME_STORAGE_PATH);
+      if (!error && data) {
+        const text = await data.text();
+        console.log("Loaded candidate profile from Supabase Storage");
+        return {
+          profile: JSON.parse(text) as Record<string, unknown>,
+          isFullResume: true,
+        };
+      }
+    } catch {
+      // Fall through
     }
   }
 
   if (process.env.BASE_RESUME_JSON) {
     console.log("Loaded candidate profile from BASE_RESUME_JSON secret");
-    return JSON.parse(process.env.BASE_RESUME_JSON) as Record<string, unknown>;
+    return {
+      profile: JSON.parse(process.env.BASE_RESUME_JSON) as Record<string, unknown>,
+      isFullResume: true,
+    };
   }
 
   console.log("Using built-in anonymized engineering profile for scoring");
-  return FALLBACK_CANDIDATE_PROFILE;
+  return { profile: FALLBACK_CANDIDATE_PROFILE, isFullResume: false };
 }
 
 function heuristicScore(job: JobResult, config: ScanConfig): MatchResult {
@@ -194,8 +224,10 @@ async function main() {
     );
   }
 
-  const profile = loadCandidateProfile();
+  const { profile, isFullResume } = await loadCandidateProfile(supabase);
   const matcher = geminiApiKey ? new JobMatcher(geminiApiKey) : null;
+  const tailor = geminiApiKey && isFullResume ? new ResumeTailor(geminiApiKey) : null;
+  const pdfGenerator = new PDFGenerator();
 
   const savedSummary: { score: number; title: string; company: string; source: string }[] = [];
 
@@ -218,26 +250,66 @@ async function main() {
     const jobHash = generateJobHash(job);
 
     if (supabase) {
-      const { error } = await supabase.from("jobs").insert({
-        title: job.title,
-        company: job.company,
-        location: job.location,
-        description: job.description,
-        source_url: job.sourceUrl,
-        source_name: job.sourceName,
-        match_score: match.score,
-        status: "new",
-        job_hash: jobHash,
-        raw_data: {
-          ...job.rawData,
-          ai_match: match,
-        },
-        found_at: new Date().toISOString(),
-      });
+      const { data: insertedJob, error } = await supabase
+        .from("jobs")
+        .insert({
+          title: job.title,
+          company: job.company,
+          location: job.location,
+          description: job.description,
+          source_url: job.sourceUrl,
+          source_name: job.sourceName,
+          match_score: match.score,
+          status: "new",
+          job_hash: jobHash,
+          raw_data: {
+            ...job.rawData,
+            ai_match: match,
+          },
+          found_at: new Date().toISOString(),
+        })
+        .select("id")
+        .single();
 
-      if (error) {
-        console.error(`[DB] Insert error for "${job.title}":`, error.message);
+      if (error || !insertedJob) {
+        console.error(`[DB] Insert error for "${job.title}":`, error?.message);
         continue;
+      }
+
+      // Auto-tailor resume PDF for high-scoring matches (> 80%)
+      if (match.score > 80 && tailor) {
+        try {
+          const tailored = await tailor.tailorResume(
+            profile,
+            job.description || `${job.title} at ${job.company}`,
+            job.title,
+            job.company
+          );
+          const merged = mergeTailoredResume(profile, tailored);
+          const pdfBuffer = await pdfGenerator.generateResumePDF(merged);
+          const storagePath = `tailored/${insertedJob.id}/${Date.now()}.pdf`;
+
+          const { error: uploadErr } = await supabase.storage
+            .from(RESUMES_BUCKET)
+            .upload(storagePath, pdfBuffer, {
+              contentType: "application/pdf",
+              upsert: true,
+            });
+
+          await supabase.from("resumes").insert({
+            job_id: insertedJob.id,
+            tailored_content: merged,
+            pdf_storage_path: uploadErr ? null : storagePath,
+            changes_made: {
+              keywordsAdded: tailored.keywordsAdded,
+              changesSummary: tailored.changesSummary,
+            },
+          });
+
+          console.log(`[Resume] Auto-tailored PDF saved for "${job.title}" (${match.score}%)`);
+        } catch (tailorErr) {
+          console.warn(`[Resume] Auto-tailor failed for "${job.title}":`, tailorErr);
+        }
       }
     }
 

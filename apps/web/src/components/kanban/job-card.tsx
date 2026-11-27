@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { format, formatDistanceToNow } from "date-fns";
 import {
@@ -12,14 +13,17 @@ import {
   Check,
   StickyNote,
   Calendar,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { generateResumeForJob } from "@/lib/api/resumes";
 import type { JobStatus, JobWithDetails } from "@/lib/types";
 
 interface JobCardProps {
   job: JobWithDetails;
   onMoveJob: (jobId: string, newStatus: JobStatus) => void;
   onSelectJob: (job: JobWithDetails) => void;
+  onResumeGenerated?: (jobId: string) => void;
 }
 
 function getScoreColor(score: number): string {
@@ -31,10 +35,31 @@ function getScoreColor(score: number): string {
 
 const statusOrder: JobStatus[] = ["new", "reviewing", "applied", "interview", "offer", "rejected"];
 
-export function JobCardComponent({ job, onMoveJob, onSelectJob }: JobCardProps) {
+export function JobCardComponent({
+  job,
+  onMoveJob,
+  onSelectJob,
+  onResumeGenerated,
+}: JobCardProps) {
   const [showActions, setShowActions] = useState(false);
+  const [generatingResume, setGeneratingResume] = useState(false);
   const currentIndex = statusOrder.indexOf(job.status);
   const nextStatus = currentIndex < statusOrder.length - 2 ? statusOrder[currentIndex + 1] : null;
+
+  const handleGenerateResume = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (generatingResume) return;
+    setGeneratingResume(true);
+    try {
+      await generateResumeForJob(job.id);
+      toast.success(`Tailored resume ready for ${job.company}`);
+      onResumeGenerated?.(job.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to generate resume.");
+    } finally {
+      setGeneratingResume(false);
+    }
+  };
 
   return (
     <div
@@ -101,21 +126,28 @@ export function JobCardComponent({ job, onMoveJob, onSelectJob }: JobCardProps) 
           {!job.has_resume ? (
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                toast.info(`AI resume tailoring for ${job.company} arrives in Phase 4.`);
-              }}
-              className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 font-medium"
+              onClick={handleGenerateResume}
+              disabled={generatingResume}
+              className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 font-medium disabled:opacity-50"
               title="Generate tailored resume"
             >
-              <FileText className="h-3 w-3" />
-              Resume
+              {generatingResume ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <FileText className="h-3 w-3" />
+              )}
+              {generatingResume ? "Tailoring..." : "Resume"}
             </button>
           ) : (
-            <span className="flex items-center gap-0.5 text-xs text-emerald-600 font-medium">
+            <Link
+              href="/resumes"
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center gap-0.5 text-xs text-emerald-600 font-medium hover:underline"
+              title="Open in Resume Vault"
+            >
               <FileText className="h-3 w-3" />
               <Check className="h-3 w-3" />
-            </span>
+            </Link>
           )}
           {job.source_url && (
             <a

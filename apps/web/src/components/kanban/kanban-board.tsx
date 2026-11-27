@@ -8,6 +8,7 @@ interface KanbanBoardProps {
   visibleStatus: JobStatus | "all";
   onMoveJob: (jobId: string, newStatus: JobStatus) => void;
   onSelectJob: (job: JobWithDetails) => void;
+  onResumeGenerated?: (jobId: string) => void;
 }
 
 const columns: { id: JobStatus; title: string; color: string }[] = [
@@ -24,6 +25,7 @@ export function KanbanBoard({
   visibleStatus,
   onMoveJob,
   onSelectJob,
+  onResumeGenerated,
 }: KanbanBoardProps) {
   const activeColumns =
     visibleStatus === "all"
@@ -41,6 +43,7 @@ export function KanbanBoard({
           jobs={jobs.filter((j) => j.status === column.id)}
           onMoveJob={onMoveJob}
           onSelectJob={onSelectJob}
+          onResumeGenerated={onResumeGenerated}
         />
       ))}
     </div>

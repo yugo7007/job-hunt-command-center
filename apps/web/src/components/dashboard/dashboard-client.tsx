@@ -225,6 +225,11 @@ export function DashboardClient() {
             visibleStatus={mobileStage}
             onMoveJob={moveJob}
             onSelectJob={(job) => setSelectedJob(job)}
+            onResumeGenerated={(jobId) =>
+              setJobs((prev) =>
+                prev.map((j) => (j.id === jobId ? { ...j, has_resume: true } : j))
+              )
+            }
           />
         )}
       </div>

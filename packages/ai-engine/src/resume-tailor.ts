@@ -36,6 +36,10 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function toStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((v) => String(v)).filter(Boolean) : [];
+}
+
 export class ResumeTailor {
   private genAI: GoogleGenerativeAI;
   private models: string[];
@@ -98,6 +102,30 @@ Generate the tailored resume:`;
       throw new Error("Failed to parse AI response as JSON");
     }
 
-    return JSON.parse(jsonMatch[0]) as TailoredResume;
+    const parsed = JSON.parse(jsonMatch[0]) as Partial<TailoredResume>;
+
+    return {
+      summary: typeof parsed.summary === "string" ? parsed.summary : "",
+      experience: Array.isArray(parsed.experience)
+        ? parsed.experience.map((exp) => ({
+            organization: String(exp?.organization ?? ""),
+            period: String(exp?.period ?? ""),
+            highlights: toStringArray(exp?.highlights),
+          }))
+        : [],
+      skills: {
+        primary: toStringArray(parsed.skills?.primary),
+        secondary: toStringArray(parsed.skills?.secondary),
+        tools: toStringArray(parsed.skills?.tools),
+      },
+      projects: Array.isArray(parsed.projects)
+        ? parsed.projects.map((proj) => ({
+            title: String(proj?.title ?? ""),
+            highlights: toStringArray(proj?.highlights),
+          }))
+        : [],
+      keywordsAdded: toStringArray(parsed.keywordsAdded),
+      changesSummary: typeof parsed.changesSummary === "string" ? parsed.changesSummary : "",
+    };
   }
 }

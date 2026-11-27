@@ -12,6 +12,7 @@ interface KanbanColumnProps {
   jobs: JobWithDetails[];
   onMoveJob: (jobId: string, newStatus: JobStatus) => void;
   onSelectJob: (job: JobWithDetails) => void;
+  onResumeGenerated?: (jobId: string) => void;
 }
 
 export function KanbanColumn({
@@ -21,6 +22,7 @@ export function KanbanColumn({
   jobs,
   onMoveJob,
   onSelectJob,
+  onResumeGenerated,
 }: KanbanColumnProps) {
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -67,6 +69,7 @@ export function KanbanColumn({
               job={job}
               onMoveJob={onMoveJob}
               onSelectJob={onSelectJob}
+              onResumeGenerated={onResumeGenerated}
             />
           ))
         )}
