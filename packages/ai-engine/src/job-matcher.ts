@@ -61,13 +61,18 @@ export class JobMatcher {
 
   async scoreJob(
     resumeProfile: Record<string, unknown>,
-    jobDescription: string
+    jobDescription: string,
+    additionalKnowledge?: string
   ): Promise<MatchResult> {
     const truncatedDescription = jobDescription.slice(0, 6000);
+    const kbSection = additionalKnowledge?.trim()
+      ? `\n\n## Additional Resume Variants & Background Knowledge:\n${additionalKnowledge.trim().slice(0, 6000)}`
+      : "";
+
     const prompt = `${PROMPTS.JOB_MATCH_SCORE}
 
 ## Candidate Resume Profile:
-${JSON.stringify(resumeProfile, null, 2)}
+${JSON.stringify(resumeProfile, null, 2)}${kbSection}
 
 ## Job Description:
 ${truncatedDescription}

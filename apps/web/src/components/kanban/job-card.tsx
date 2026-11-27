@@ -27,10 +27,10 @@ interface JobCardProps {
 }
 
 function getScoreColor(score: number): string {
-  if (score >= 85) return "bg-emerald-100 text-emerald-700";
-  if (score >= 70) return "bg-blue-100 text-blue-700";
-  if (score >= 50) return "bg-amber-100 text-amber-700";
-  return "bg-red-100 text-red-700";
+  if (score >= 85) return "bg-emerald-500/15 text-emerald-400";
+  if (score >= 70) return "bg-blue-500/15 text-blue-400";
+  if (score >= 50) return "bg-amber-500/15 text-amber-400";
+  return "bg-red-500/15 text-red-400";
 }
 
 const statusOrder: JobStatus[] = ["new", "reviewing", "applied", "interview", "offer", "rejected"];
@@ -142,7 +142,7 @@ export function JobCardComponent({
             <Link
               href="/resumes"
               onClick={(e) => e.stopPropagation()}
-              className="flex items-center gap-0.5 text-xs text-emerald-600 font-medium hover:underline"
+              className="flex items-center gap-0.5 text-xs text-emerald-400 font-medium hover:underline"
               title="Open in Resume Vault"
             >
               <FileText className="h-3 w-3" />

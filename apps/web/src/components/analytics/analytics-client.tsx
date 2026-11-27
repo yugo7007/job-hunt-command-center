@@ -205,10 +205,17 @@ export function AnalyticsClient() {
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.stageBreakdown} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <Tooltip />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "hsl(var(--card))",
+                        borderColor: "hsl(var(--border))",
+                        borderRadius: "0.5rem",
+                        color: "hsl(var(--foreground))",
+                      }}
+                    />
                     <Bar dataKey="count" radius={[6, 6, 0, 0]}>
                       {data.stageBreakdown.map((entry) => (
                         <Cell key={entry.stage} fill={entry.fill} />
@@ -224,10 +231,17 @@ export function AnalyticsClient() {
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.scoreBuckets} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="range" tick={{ fontSize: 11 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <Tooltip />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis dataKey="range" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "hsl(var(--card))",
+                        borderColor: "hsl(var(--border))",
+                        borderRadius: "0.5rem",
+                        color: "hsl(var(--foreground))",
+                      }}
+                    />
                     <Bar dataKey="count" fill="#3b82f6" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -241,10 +255,17 @@ export function AnalyticsClient() {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data.dailyActivity} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "hsl(var(--card))",
+                      borderColor: "hsl(var(--border))",
+                      borderRadius: "0.5rem",
+                      color: "hsl(var(--foreground))",
+                    }}
+                  />
                   <Area
                     type="monotone"
                     dataKey="discovered"
@@ -322,7 +343,7 @@ export function AnalyticsClient() {
                     <div
                       key={item.applicationId}
                       className={`rounded-lg border p-3 text-xs space-y-2 ${
-                        item.overdue ? "border-amber-300 bg-amber-50/70" : ""
+                        item.overdue ? "border-amber-500/30 bg-amber-500/10" : ""
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -333,7 +354,7 @@ export function AnalyticsClient() {
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${
                             item.overdue
-                              ? "bg-amber-200 text-amber-900"
+                              ? "bg-amber-500/20 text-amber-300"
                               : "bg-muted text-muted-foreground"
                           }`}
                         >

@@ -4,6 +4,15 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export const RESUMES_BUCKET = "resumes";
 export const BASE_RESUME_STORAGE_PATH = "base/base-resume.json";
+export const KNOWLEDGE_BASE_PREFIX = "knowledge-base";
+
+export interface KnowledgeBaseResume {
+  name: string;
+  path: string;
+  label: string;
+  text: string;
+  uploadedAt: string;
+}
 
 export function createAdminSupabaseClient(): {
   supabase: SupabaseClient;
@@ -41,7 +50,6 @@ export async function ensureResumesBucket(supabase: SupabaseClient): Promise<voi
 export async function loadBaseResume(
   supabase: SupabaseClient
 ): Promise<Record<string, unknown>> {
-  // 1. Try private Supabase Storage bucket first (works on Vercel & GitHub Actions)
   try {
     const { data, error } = await supabase.storage
       .from(RESUMES_BUCKET)
@@ -54,7 +62,6 @@ export async function loadBaseResume(
     // Fall through to local/env sources
   }
 
-  // 2. Try local gitignored data/base-resume.json
   const localCandidates = [
     path.resolve(process.cwd(), "data/base-resume.json"),
     path.resolve(process.cwd(), "../../data/base-resume.json"),
@@ -65,7 +72,6 @@ export async function loadBaseResume(
     }
   }
 
-  // 3. Try BASE_RESUME_JSON env var
   if (process.env.BASE_RESUME_JSON) {
     return JSON.parse(process.env.BASE_RESUME_JSON) as Record<string, unknown>;
   }
@@ -73,4 +79,60 @@ export async function loadBaseResume(
   throw new Error(
     "Base resume not found. Upload base-resume.json to Supabase Storage (resumes/base/base-resume.json) or set BASE_RESUME_JSON."
   );
+}
+
+export async function loadKnowledgeBaseResumes(
+  supabase: SupabaseClient
+): Promise<KnowledgeBaseResume[]> {
+  try {
+    const { data: files, error } = await supabase.storage
+      .from(RESUMES_BUCKET)
+      .list(KNOWLEDGE_BASE_PREFIX, { limit: 25 });
+
+    if (error || !files || files.length === 0) return [];
+
+    const items: KnowledgeBaseResume[] = [];
+    for (const file of files) {
+      if (!file.name.endsWith(".json")) continue;
+      const fullPath = `${KNOWLEDGE_BASE_PREFIX}/${file.name}`;
+      const { data: blob, error: dlErr } = await supabase.storage
+        .from(RESUMES_BUCKET)
+        .download(fullPath);
+      if (dlErr || !blob) continue;
+
+      try {
+        const parsed = JSON.parse(await blob.text()) as {
+          label?: string;
+          filename?: string;
+          text?: string;
+          uploadedAt?: string;
+        };
+        items.push({
+          name: parsed.filename || file.name,
+          path: fullPath,
+          label: parsed.label || parsed.filename || file.name,
+          text: parsed.text || "",
+          uploadedAt: parsed.uploadedAt || file.created_at || new Date().toISOString(),
+        });
+      } catch {
+        // Ignore malformed entry
+      }
+    }
+
+    return items.sort(
+      (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function formatKnowledgeBaseContext(items: KnowledgeBaseResume[]): string {
+  if (!items.length) return "";
+  return items
+    .map(
+      (item, idx) =>
+        `### Resume Variant ${idx + 1}: ${item.label} (${item.name})\n${item.text.slice(0, 3000)}`
+    )
+    .join("\n\n");
 }

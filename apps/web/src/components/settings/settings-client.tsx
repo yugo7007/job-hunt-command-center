@@ -291,7 +291,7 @@ export function SettingsClient() {
                       type="button"
                       onClick={() => setLocations((prev) => prev.filter((l) => l !== loc))}
                       aria-label={`Remove ${loc}`}
-                      className="rounded-full p-0.5 hover:bg-black/10"
+                      className="rounded-full p-0.5 hover:bg-white/10"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -386,7 +386,7 @@ export function SettingsClient() {
                         onClick={() => handleToggleCompany(company)}
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
                           company.active
-                            ? "bg-emerald-100 text-emerald-700"
+                            ? "bg-emerald-500/15 text-emerald-400"
                             : "bg-muted text-muted-foreground"
                         }`}
                       >
@@ -432,7 +432,7 @@ export function SettingsClient() {
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                       item.ready
-                        ? "bg-emerald-100 text-emerald-700"
+                        ? "bg-emerald-500/15 text-emerald-400"
                         : "bg-muted text-muted-foreground"
                     }`}
                   >

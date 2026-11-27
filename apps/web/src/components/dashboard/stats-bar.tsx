@@ -12,12 +12,12 @@ const statConfig: {
   color: string;
   bg: string;
 }[] = [
-  { key: "new", label: "New Matches", icon: Eye, color: "text-blue-500", bg: "bg-blue-50" },
-  { key: "reviewing", label: "Reviewing", icon: Briefcase, color: "text-amber-500", bg: "bg-amber-50" },
-  { key: "applied", label: "Applied", icon: Send, color: "text-purple-500", bg: "bg-purple-50" },
-  { key: "interview", label: "Interviews", icon: Calendar, color: "text-cyan-500", bg: "bg-cyan-50" },
-  { key: "offer", label: "Offers", icon: Trophy, color: "text-emerald-500", bg: "bg-emerald-50" },
-  { key: "rejected", label: "Rejected", icon: XCircle, color: "text-red-500", bg: "bg-red-50" },
+  { key: "new", label: "New Matches", icon: Eye, color: "text-blue-400", bg: "bg-blue-500/15" },
+  { key: "reviewing", label: "Reviewing", icon: Briefcase, color: "text-amber-400", bg: "bg-amber-500/15" },
+  { key: "applied", label: "Applied", icon: Send, color: "text-purple-400", bg: "bg-purple-500/15" },
+  { key: "interview", label: "Interviews", icon: Calendar, color: "text-cyan-400", bg: "bg-cyan-500/15" },
+  { key: "offer", label: "Offers", icon: Trophy, color: "text-emerald-400", bg: "bg-emerald-500/15" },
+  { key: "rejected", label: "Rejected", icon: XCircle, color: "text-red-400", bg: "bg-red-500/15" },
 ];
 
 export function StatsBar({ counts }: StatsBarProps) {

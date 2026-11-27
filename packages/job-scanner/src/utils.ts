@@ -92,10 +92,12 @@ export function stripHtml(input: string): string {
     .trim();
 }
 
+/**
+ * Strictly requires Israel or a configured Israeli city (ignores global/EMEA/Anywhere-only listings).
+ */
 export function matchesLocation(
   locationText: string,
-  targetLocations: string[],
-  options: { allowBroadRemote?: boolean } = {}
+  targetLocations: string[]
 ): boolean {
   const loc = locationText.toLowerCase().trim();
   if (!loc) return false;
@@ -107,12 +109,6 @@ export function matchesLocation(
 
   for (const candidate of candidates) {
     if (loc.includes(candidate)) return true;
-  }
-
-  if (options.allowBroadRemote) {
-    if (/\b(emea|worldwide|global|anywhere)\b/i.test(loc)) {
-      return true;
-    }
   }
 
   return false;

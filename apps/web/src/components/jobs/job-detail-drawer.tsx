@@ -185,14 +185,14 @@ export function JobDetailDrawer({
               Found {format(new Date(job.found_at), "MMM d, yyyy")}
             </span>
             {job.applied_at && (
-              <span className="inline-flex items-center gap-1 text-purple-600 font-medium">
+              <span className="inline-flex items-center gap-1 text-purple-400 font-medium">
                 <Calendar className="h-3.5 w-3.5" />
                 Applied {format(new Date(job.applied_at), "MMM d, yyyy")}
               </span>
             )}
             <div className="flex flex-wrap items-center gap-2 w-full pt-1">
               {job.has_resume || latestResumeId ? (
-                <span className="inline-flex items-center gap-1 font-medium text-emerald-600">
+                <span className="inline-flex items-center gap-1 font-medium text-emerald-400">
                   <CheckCircle2 className="h-3.5 w-3.5" /> Tailored resume ready
                 </span>
               ) : (
@@ -265,7 +265,7 @@ export function JobDetailDrawer({
                     {aiMatch.matchedSkills.map((skill) => (
                       <span
                         key={skill}
-                        className="rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-[11px] font-medium"
+                        className="rounded-full bg-emerald-500/15 text-emerald-400 px-2 py-0.5 text-[11px] font-medium"
                       >
                         + {skill}
                       </span>
@@ -277,7 +277,7 @@ export function JobDetailDrawer({
                     {aiMatch.missingSkills.map((skill) => (
                       <span
                         key={skill}
-                        className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[11px] font-medium"
+                        className="rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5 text-[11px] font-medium"
                       >
                         - {skill}
                       </span>

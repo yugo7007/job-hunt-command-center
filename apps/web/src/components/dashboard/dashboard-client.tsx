@@ -225,9 +225,9 @@ export function DashboardClient() {
 
       {/* Follow-up Reminders Banner */}
       {dueFollowUps.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900">
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
           <span className="inline-flex items-center gap-1.5 font-semibold">
-            <Clock className="h-3.5 w-3.5 text-amber-600" />
+            <Clock className="h-3.5 w-3.5 text-amber-400" />
             {dueFollowUps.length} Follow-up{dueFollowUps.length > 1 ? "s" : ""} Due:
           </span>
           {dueFollowUps.map((job) => (
@@ -235,7 +235,7 @@ export function DashboardClient() {
               key={job.id}
               type="button"
               onClick={() => setSelectedJob(job)}
-              className="rounded-full border border-amber-300 bg-white px-2.5 py-0.5 font-medium hover:bg-amber-100 transition-colors"
+              className="rounded-full border border-amber-500/30 bg-card px-2.5 py-0.5 font-medium text-amber-100 hover:bg-amber-500/20 transition-colors"
             >
               {job.title} @ {job.company}
             </button>

@@ -80,12 +80,17 @@ export class ResumeTailor {
     baseResume: Record<string, unknown>,
     jobDescription: string,
     jobTitle: string,
-    company: string
+    company: string,
+    additionalKnowledge?: string
   ): Promise<TailoredResume> {
+    const kbSection = additionalKnowledge?.trim()
+      ? `\n\n## Additional Resume Variants & Background Knowledge (draw real phrasing, projects & skills from here when relevant to the target role):\n${additionalKnowledge.trim().slice(0, 8000)}`
+      : "";
+
     const prompt = `${PROMPTS.TAILOR_RESUME}
 
 ## Base Resume Data:
-${JSON.stringify(baseResume, null, 2)}
+${JSON.stringify(baseResume, null, 2)}${kbSection}
 
 ## Target Job:
 Company: ${company}

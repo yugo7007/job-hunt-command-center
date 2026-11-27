@@ -11,6 +11,7 @@ export interface ResumeData {
   summary: string;
   experience: {
     organization: string;
+    roleSubtitle?: string;
     period: string;
     highlights: string[];
   }[];
@@ -19,6 +20,11 @@ export interface ResumeData {
     institution: string;
     graduationYear: number;
     specialization: string;
+    coursework?: {
+      communicationsAndSignals?: string[];
+      rfAndCircuits?: string[];
+      softwareAndData?: string[];
+    };
   }[];
   skills: {
     primary: string[];
@@ -46,18 +52,18 @@ export interface ResumeData {
 
 const PAGE_WIDTH = 595.28; // A4 width in pt
 const PAGE_HEIGHT = 841.89; // A4 height in pt
-const MARGIN_X = 42;
-const MARGIN_TOP = 38;
-const MARGIN_BOTTOM = 36;
+const MARGIN_X = 36;
+const MARGIN_TOP = 32;
+const MARGIN_BOTTOM = 30;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2;
 
-const COLOR_NAVY = rgb(0.118, 0.227, 0.373); // #1E3A5F
-const COLOR_DARK = rgb(0.1, 0.1, 0.12);
-const COLOR_MUTED = rgb(0.35, 0.38, 0.43);
-const COLOR_LINE = rgb(0.82, 0.85, 0.89);
+const COLOR_NAVY = rgb(0.106, 0.212, 0.365); // #1B365D matching original resume
+const COLOR_DARK = rgb(0.08, 0.08, 0.1);
+const COLOR_MUTED = rgb(0.32, 0.36, 0.42);
 
 /**
- * Normalizes text for WinAnsi encoding used by PDF StandardFonts.
+ * Normalizes text for WinAnsi encoding used by PDF StandardFonts,
+ * preserving bullet (\u2022) and standard Latin-1 characters.
  */
 function sanitizeWinAnsi(input: string): string {
   if (!input) return "";
@@ -67,8 +73,7 @@ function sanitizeWinAnsi(input: string): string {
     .replace(/[–—]/g, "-")
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/•/g, "-")
-    .replace(/[^\x20-\x7E\xA0-\xFF]/g, " ")
+    .replace(/[^\x20-\x7E\xA0-\xFF\u2022]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -101,9 +106,9 @@ export class PDFGenerator {
     pdfDoc.setAuthor(sanitizeWinAnsi(data.personalInfo.fullName));
     pdfDoc.setCreator("Job Hunt Command Center");
 
-    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
-    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-    const fontItalic = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
+    const fontRegular = await pdfDoc.embedFont(StandardFonts.TimesRoman);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+    const fontItalic = await pdfDoc.embedFont(StandardFonts.TimesRomanItalic);
 
     let page: PDFPage = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     let y = PAGE_HEIGHT - MARGIN_TOP;
@@ -134,49 +139,49 @@ export class PDFGenerator {
     };
 
     const drawSectionHeader = (title: string) => {
-      ensureSpace(24);
-      y -= 8;
+      ensureSpace(22);
+      y -= 6;
       page.drawText(sanitizeWinAnsi(title).toUpperCase(), {
         x: MARGIN_X,
         y,
-        size: 10,
+        size: 10.2,
         font: fontBold,
         color: COLOR_NAVY,
       });
-      y -= 4;
+      y -= 3.5;
       page.drawLine({
         start: { x: MARGIN_X, y },
         end: { x: PAGE_WIDTH - MARGIN_X, y },
-        thickness: 0.75,
+        thickness: 0.8,
         color: COLOR_NAVY,
       });
-      y -= 12;
+      y -= 11.5;
     };
 
     const drawEntryHeader = (left: string, right?: string) => {
-      ensureSpace(16);
+      ensureSpace(15);
       const cleanLeft = sanitizeWinAnsi(left);
       const cleanRight = sanitizeWinAnsi(right || "");
 
       page.drawText(cleanLeft, {
         x: MARGIN_X,
         y,
-        size: 9.5,
+        size: 9.8,
         font: fontBold,
         color: COLOR_DARK,
       });
 
       if (cleanRight) {
-        const rightWidth = fontItalic.widthOfTextAtSize(cleanRight, 8.8);
+        const rightWidth = fontItalic.widthOfTextAtSize(cleanRight, 9);
         page.drawText(cleanRight, {
           x: PAGE_WIDTH - MARGIN_X - rightWidth,
           y,
-          size: 8.8,
+          size: 9,
           font: fontItalic,
           color: COLOR_MUTED,
         });
       }
-      y -= 12;
+      y -= 11.5;
     };
 
     const drawParagraph = (
@@ -188,7 +193,7 @@ export class PDFGenerator {
     ) => {
       const lines = wrapLines(text, font, size, CONTENT_WIDTH - indent);
       for (const line of lines) {
-        ensureSpace(size + 3);
+        ensureSpace(size + 2.8);
         page.drawText(line, {
           x: MARGIN_X + indent,
           y,
@@ -196,65 +201,165 @@ export class PDFGenerator {
           font,
           color,
         });
-        y -= size + 3.2;
+        y -= size + 2.6;
       }
     };
 
-    const drawBullet = (text: string) => {
-      const size = 8.9;
-      const lines = wrapLines(text, fontRegular, size, CONTENT_WIDTH - 14);
-      if (lines.length === 0) return;
-      ensureSpace(lines.length * (size + 2.8));
+    const drawInlineLabeledLine = (label: string, body: string, size = 9.1, indent = 0) => {
+      const cleanLabel = sanitizeWinAnsi(label) + " ";
+      const cleanBody = sanitizeWinAnsi(body);
+      if (!cleanBody) return;
 
-      page.drawText("-", {
-        x: MARGIN_X + 4,
+      const labelWidth = fontBold.widthOfTextAtSize(cleanLabel, size);
+      const firstLineMax = CONTENT_WIDTH - indent - labelWidth;
+      const words = cleanBody.split(" ");
+
+      let firstLine = "";
+      let idx = 0;
+      while (idx < words.length) {
+        const candidate = firstLine ? `${firstLine} ${words[idx]}` : words[idx];
+        if (fontRegular.widthOfTextAtSize(candidate, size) <= firstLineMax) {
+          firstLine = candidate;
+          idx++;
+        } else {
+          break;
+        }
+      }
+
+      ensureSpace(size + 3);
+      page.drawText(cleanLabel, {
+        x: MARGIN_X + indent,
         y,
         size,
         font: fontBold,
-        color: COLOR_NAVY,
+        color: COLOR_DARK,
       });
 
-      for (let i = 0; i < lines.length; i++) {
-        ensureSpace(size + 3);
-        page.drawText(lines[i], {
-          x: MARGIN_X + 14,
+      if (firstLine) {
+        page.drawText(firstLine, {
+          x: MARGIN_X + indent + labelWidth,
           y,
           size,
           font: fontRegular,
           color: COLOR_DARK,
         });
-        y -= size + 2.8;
       }
-      y -= 1.5;
+      y -= size + 2.6;
+
+      const rest = words.slice(idx).join(" ");
+      if (rest) {
+        drawParagraph(rest, fontRegular, size, COLOR_DARK, indent);
+      }
     };
 
-    // Header
-    drawCentered(data.personalInfo.fullName.toUpperCase(), fontBold, 17, COLOR_NAVY);
-    y -= 14;
-    drawCentered(data.personalInfo.title, fontRegular, 9.5, COLOR_MUTED);
+    const drawBullet = (text: string, labeledPrefix?: string) => {
+      const size = 9.1;
+      const bulletIndent = 10;
+      const textIndent = 20;
+
+      if (labeledPrefix) {
+        const cleanLabel = sanitizeWinAnsi(labeledPrefix) + " ";
+        const cleanBody = sanitizeWinAnsi(text);
+        const labelWidth = fontBold.widthOfTextAtSize(cleanLabel, size);
+        const firstLineMax = CONTENT_WIDTH - textIndent - labelWidth;
+        const words = cleanBody.split(" ");
+        let firstLine = "";
+        let idx = 0;
+        while (idx < words.length) {
+          const candidate = firstLine ? `${firstLine} ${words[idx]}` : words[idx];
+          if (fontRegular.widthOfTextAtSize(candidate, size) <= firstLineMax) {
+            firstLine = candidate;
+            idx++;
+          } else {
+            break;
+          }
+        }
+
+        ensureSpace(size + 3);
+        page.drawText("\u2022", {
+          x: MARGIN_X + bulletIndent,
+          y,
+          size,
+          font: fontBold,
+          color: COLOR_DARK,
+        });
+        page.drawText(cleanLabel, {
+          x: MARGIN_X + textIndent,
+          y,
+          size,
+          font: fontBold,
+          color: COLOR_DARK,
+        });
+        if (firstLine) {
+          page.drawText(firstLine, {
+            x: MARGIN_X + textIndent + labelWidth,
+            y,
+            size,
+            font: fontRegular,
+            color: COLOR_DARK,
+          });
+        }
+        y -= size + 2.5;
+        const rest = words.slice(idx).join(" ");
+        if (rest) {
+          drawParagraph(rest, fontRegular, size, COLOR_DARK, textIndent);
+        }
+        return;
+      }
+
+      const lines = wrapLines(text, fontRegular, size, CONTENT_WIDTH - textIndent);
+      if (lines.length === 0) return;
+      ensureSpace(lines.length * (size + 2.5));
+
+      page.drawText("\u2022", {
+        x: MARGIN_X + bulletIndent,
+        y,
+        size,
+        font: fontBold,
+        color: COLOR_DARK,
+      });
+
+      for (let i = 0; i < lines.length; i++) {
+        ensureSpace(size + 2.6);
+        page.drawText(lines[i], {
+          x: MARGIN_X + textIndent,
+          y,
+          size,
+          font: fontRegular,
+          color: COLOR_DARK,
+        });
+        y -= size + 2.5;
+      }
+      y -= 1;
+    };
+
+    // Header matching original serif resume
+    drawCentered(data.personalInfo.fullName.toUpperCase(), fontBold, 20, COLOR_NAVY);
+    y -= 15;
+    drawCentered(data.personalInfo.title, fontRegular, 10, COLOR_MUTED);
     y -= 12;
     const contactParts = [
       data.personalInfo.phone,
       data.personalInfo.email,
       data.personalInfo.linkedin.replace(/^https?:\/\//i, ""),
     ].filter(Boolean);
-    drawCentered(contactParts.join("  |  "), fontRegular, 8.6, COLOR_DARK);
-    y -= 7;
+    drawCentered(contactParts.join("  |  "), fontRegular, 9, COLOR_DARK);
+    y -= 6.5;
     page.drawLine({
       start: { x: MARGIN_X, y },
       end: { x: PAGE_WIDTH - MARGIN_X, y },
-      thickness: 1.2,
+      thickness: 1.1,
       color: COLOR_NAVY,
     });
-    y -= 6;
+    y -= 5;
 
-    // Summary
+    // SUMMARY
     if (data.summary) {
       drawSectionHeader("Summary");
-      drawParagraph(data.summary, fontRegular, 9, COLOR_DARK);
+      drawParagraph(data.summary, fontRegular, 9.2, COLOR_DARK);
     }
 
-    // Education
+    // EDUCATION (matches original order: Summary -> Education -> Experience -> Project -> Skills -> Volunteering)
     if (data.education.length > 0) {
       drawSectionHeader("Education");
       for (const edu of data.education) {
@@ -269,27 +374,48 @@ export class PDFGenerator {
           .filter(Boolean)
           .join(" - ");
         if (subtitle) {
-          drawParagraph(subtitle, fontItalic, 8.8, COLOR_MUTED);
+          drawParagraph(subtitle, fontItalic, 9, COLOR_MUTED);
         }
-        y -= 2;
+
+        if (edu.coursework) {
+          if (edu.coursework.communicationsAndSignals?.length) {
+            drawBullet(
+              edu.coursework.communicationsAndSignals.join(", "),
+              "Communications & Signals:"
+            );
+          }
+          if (edu.coursework.rfAndCircuits?.length) {
+            drawBullet(
+              edu.coursework.rfAndCircuits.join(", "),
+              "RF & Circuits Foundations:"
+            );
+          }
+          if (edu.coursework.softwareAndData?.length) {
+            drawBullet(edu.coursework.softwareAndData.join(", "), "Software & Data:");
+          }
+        }
+        y -= 1;
       }
     }
 
-    // Experience
+    // EXPERIENCE
     if (data.experience.length > 0) {
       drawSectionHeader("Experience");
       for (const exp of data.experience) {
         drawEntryHeader(exp.organization, exp.period);
+        if (exp.roleSubtitle) {
+          drawParagraph(exp.roleSubtitle, fontItalic, 9, COLOR_MUTED);
+        }
         for (const h of exp.highlights) {
           drawBullet(h);
         }
-        y -= 2;
+        y -= 1;
       }
     }
 
-    // Projects
+    // PROJECT
     if (data.projects && data.projects.length > 0) {
-      drawSectionHeader("Projects");
+      drawSectionHeader("Project");
       for (const proj of data.projects) {
         drawEntryHeader(proj.title, proj.year ? String(proj.year) : "");
         const contextLine = [
@@ -299,86 +425,44 @@ export class PDFGenerator {
           .filter(Boolean)
           .join(" - ");
         if (contextLine) {
-          drawParagraph(contextLine, fontItalic, 8.7, COLOR_MUTED);
+          drawParagraph(contextLine, fontItalic, 9, COLOR_MUTED);
         }
         for (const h of proj.highlights) {
           drawBullet(h);
         }
-        y -= 2;
+        y -= 1;
       }
     }
 
-    // Skills
+    // SKILLS (including inline Languages line matching original single-page layout)
     drawSectionHeader("Skills");
-    const skillRows = [
-      { label: "Core & Systems:", items: data.skills.primary },
-      { label: "Programming & Tools:", items: data.skills.tools },
-      { label: "Hardware & Lab:", items: data.skills.secondary },
-    ].filter((r) => r.items && r.items.length > 0);
-
-    for (const row of skillRows) {
-      const combined = `${row.label} ${row.items.join(", ")}`;
-      const labelWidth = fontBold.widthOfTextAtSize(row.label + " ", 8.8);
-      const firstLineMax = CONTENT_WIDTH - labelWidth;
-      const valueText = sanitizeWinAnsi(row.items.join(", "));
-      const wrapped = wrapLines(valueText, fontRegular, 8.8, CONTENT_WIDTH);
-
-      if (wrapped.length > 0) {
-        ensureSpace(14);
-        const firstFit = wrapLines(valueText, fontRegular, 8.8, firstLineMax);
-        page.drawText(row.label, {
-          x: MARGIN_X,
-          y,
-          size: 8.8,
-          font: fontBold,
-          color: COLOR_DARK,
-        });
-        if (firstFit.length > 0) {
-          page.drawText(firstFit[0], {
-            x: MARGIN_X + labelWidth,
-            y,
-            size: 8.8,
-            font: fontRegular,
-            color: COLOR_DARK,
-          });
-          y -= 12;
-          const remainingText = valueText.slice(firstFit[0].length).trim();
-          if (remainingText) {
-            drawParagraph(remainingText, fontRegular, 8.8, COLOR_DARK, 10);
-          }
-        } else {
-          y -= 12;
-          drawParagraph(combined, fontRegular, 8.8, COLOR_DARK);
-        }
-      }
+    if (data.skills.primary?.length) {
+      drawInlineLabeledLine("Communications & Systems:", data.skills.primary.join(", "));
     }
-
-    // Languages
+    if (data.skills.tools?.length) {
+      drawInlineLabeledLine("Programming & Tools:", data.skills.tools.join(", "));
+    }
+    if (data.skills.secondary?.length) {
+      drawInlineLabeledLine("Hardware & Lab:", data.skills.secondary.join(", "));
+    }
     if (data.languages && data.languages.length > 0) {
-      drawSectionHeader("Languages");
-      drawParagraph(
-        data.languages.map((l) => `${l.language} (${l.proficiency})`).join("  |  "),
-        fontRegular,
-        8.8,
-        COLOR_DARK
+      drawInlineLabeledLine(
+        "Languages:",
+        data.languages.map((l) => `${l.language} (${l.proficiency})`).join(", ")
       );
     }
 
-    // Volunteering
+    // VOLUNTEERING
     if (data.volunteering && data.volunteering.length > 0) {
       drawSectionHeader("Volunteering");
       for (const v of data.volunteering) {
-        drawParagraph(
-          `${v.role}, ${v.organization} (${v.year}) - ${v.description}`,
-          fontRegular,
-          8.8,
-          COLOR_DARK
+        drawInlineLabeledLine(
+          `${v.role}, ${v.organization} (${v.year}) -`,
+          v.description,
+          9.1
         );
       }
     }
-
-    // Subtle footer divider omitted unless needed; keep COLOR_LINE referenced cleanly
-    void COLOR_LINE;
 
     const bytes = await pdfDoc.save();
     return Buffer.from(bytes);

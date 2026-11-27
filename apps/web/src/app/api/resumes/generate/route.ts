@@ -5,7 +5,9 @@ import {
   RESUMES_BUCKET,
   createAdminSupabaseClient,
   ensureResumesBucket,
+  formatKnowledgeBaseContext,
   loadBaseResume,
+  loadKnowledgeBaseResumes,
 } from "@/lib/server/supabase-admin";
 
 export const runtime = "nodejs";
@@ -42,14 +44,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const baseResume = await loadBaseResume(supabase);
+    const [baseResume, kbItems] = await Promise.all([
+      loadBaseResume(supabase),
+      hasServiceRole ? loadKnowledgeBaseResumes(supabase) : Promise.resolve([]),
+    ]);
 
     const tailor = new ResumeTailor(geminiApiKey);
     const tailored = await tailor.tailorResume(
       baseResume,
       job.description || `${job.title} at ${job.company}`,
       job.title,
-      job.company
+      job.company,
+      formatKnowledgeBaseContext(kbItems)
     );
 
     const mergedResume = mergeTailoredResume(baseResume, tailored);

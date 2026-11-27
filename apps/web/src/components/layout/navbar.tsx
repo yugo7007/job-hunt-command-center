@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,6 +11,8 @@ import {
   Settings,
   Search,
   Bell,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -23,9 +26,24 @@ const navItems = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const [isDark, setIsDark] = useState(true);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("jobhunt-theme");
+    const dark = saved ? saved === "dark" : true;
+    setIsDark(dark);
+    document.documentElement.classList.toggle("dark", dark);
+  }, []);
+
+  const toggleTheme = () => {
+    const nextDark = !isDark;
+    setIsDark(nextDark);
+    document.documentElement.classList.toggle("dark", nextDark);
+    window.localStorage.setItem("jobhunt-theme", nextDark ? "dark" : "light");
+  };
 
   return (
-    <nav className="border-b bg-card">
+    <nav className="border-b bg-card/80 backdrop-blur">
       <div className="container mx-auto px-4">
         <div className="flex h-16 items-center justify-between">
           <Link href="/dashboard" className="flex items-center gap-2">
@@ -52,7 +70,20 @@ export function Navbar() {
             })}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              className="p-2 rounded-lg hover:bg-accent transition-colors"
+            >
+              {isDark ? (
+                <Sun className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <Moon className="h-4 w-4 text-muted-foreground" />
+              )}
+            </button>
             <Link
               href="/jobs"
               aria-label="Notifications"
@@ -84,7 +115,7 @@ export function Navbar() {
                 className={cn(
                   "flex items-center gap-1.5 text-xs font-medium whitespace-nowrap px-2 py-1 rounded-md",
                   isActive
-                    ? "bg-primary/10 text-primary"
+                    ? "bg-primary/15 text-primary"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >

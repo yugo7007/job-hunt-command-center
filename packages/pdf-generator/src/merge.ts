@@ -25,6 +25,7 @@ interface RawBaseResume {
   summary?: string;
   experience?: {
     organization?: string;
+    roleSubtitle?: string;
     period?: string;
     highlights?: string[];
   }[];
@@ -33,6 +34,11 @@ interface RawBaseResume {
     institution?: string;
     graduationYear?: number;
     specialization?: string;
+    coursework?: {
+      communicationsAndSignals?: string[];
+      rfAndCircuits?: string[];
+      softwareAndData?: string[];
+    };
   }[];
   skills?: {
     communicationsAndSystems?: string[];
@@ -92,8 +98,14 @@ export function mergeTailoredResume(
           t.organization.toLowerCase().includes(orig.organization.toLowerCase().slice(0, 8))
       ) || tailoredExperience[idx];
 
+    const defaultSubtitle =
+      orig.organization?.toLowerCase().includes("8200") && !orig.roleSubtitle
+        ? "Combat Soldier -> Technology Lead, R&D and Cyber Solutions"
+        : orig.roleSubtitle;
+
     return {
       organization: orig.organization || matched?.organization || "",
+      roleSubtitle: defaultSubtitle,
       period: orig.period || matched?.period || "",
       highlights:
         matched && Array.isArray(matched.highlights) && matched.highlights.length > 0
@@ -133,6 +145,7 @@ export function mergeTailoredResume(
     institution: e.institution || "",
     graduationYear: e.graduationYear || 2024,
     specialization: e.specialization || "",
+    coursework: e.coursework,
   }));
 
   const baseSkills = base.skills ?? {};

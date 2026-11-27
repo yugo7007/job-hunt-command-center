@@ -29,7 +29,7 @@ interface RemotiveJob {
 
 /**
  * Free public job APIs aggregator (Jobicy + Remotive)
- * Filters strictly to engineering roles open to Israel / EMEA / Worldwide.
+ * Strictly restricted to Israel / Central Israel locations (excludes global Anywhere/EMEA roles).
  */
 export class GoogleJobsSource implements JobSource {
   name = "Public Job APIs";
@@ -37,13 +37,10 @@ export class GoogleJobsSource implements JobSource {
   async search(config: ScanConfig): Promise<JobResult[]> {
     const results: JobResult[] = [];
 
-    // 1. Jobicy Israel + Engineering endpoints
-    const jobicyEndpoints = [
+    for (const endpoint of [
       "https://jobicy.com/api/v2/remote-jobs?count=50&geo=israel",
       "https://jobicy.com/api/v2/remote-jobs?count=50&industry=engineering",
-    ];
-
-    for (const endpoint of jobicyEndpoints) {
+    ]) {
       try {
         const res = await fetch(endpoint, {
           headers: { "User-Agent": "Mozilla/5.0 (compatible; JobHuntScanner/1.0)" },
@@ -53,7 +50,7 @@ export class GoogleJobsSource implements JobSource {
         for (const job of data.jobs || []) {
           const geo = job.jobGeo || "";
           if (
-            !matchesLocation(geo, config.locations, { allowBroadRemote: true }) ||
+            !matchesLocation(geo, config.locations) ||
             !isRelevantEngineeringRole(job.jobTitle, config.keywords)
           ) {
             continue;
@@ -67,7 +64,7 @@ export class GoogleJobsSource implements JobSource {
           results.push({
             title: job.jobTitle,
             company: job.companyName,
-            location: geo || "Remote (Israel/EMEA)",
+            location: geo,
             description: stripHtml(job.jobDescription || job.jobExcerpt || job.jobTitle),
             sourceUrl: job.url,
             sourceName: "Jobicy",
@@ -81,7 +78,6 @@ export class GoogleJobsSource implements JobSource {
       }
     }
 
-    // 2. Remotive engineering keyword searches
     for (const term of ["embedded", "hardware", "systems engineer"]) {
       try {
         const res = await fetch(
@@ -93,7 +89,7 @@ export class GoogleJobsSource implements JobSource {
         for (const job of data.jobs || []) {
           const geo = job.candidate_required_location || "";
           if (
-            !matchesLocation(geo, config.locations, { allowBroadRemote: true }) ||
+            !matchesLocation(geo, config.locations) ||
             !isRelevantEngineeringRole(job.title, config.keywords)
           ) {
             continue;
@@ -102,7 +98,7 @@ export class GoogleJobsSource implements JobSource {
           results.push({
             title: job.title,
             company: job.company_name,
-            location: geo || "Remote",
+            location: geo,
             description: stripHtml(job.description || job.title),
             sourceUrl: job.url,
             sourceName: "Remotive",
