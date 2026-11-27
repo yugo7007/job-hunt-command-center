@@ -1,20 +1,26 @@
 import { GoogleJobsSource } from "./sources/google-jobs";
 import { RSSFeedSource } from "./sources/rss-feeds";
-import { CompanyPageSource } from "./sources/company-pages";
+import { CompanyPageSource, type CompanyConfig } from "./sources/company-pages";
 import { SerpAPISource } from "./sources/serpapi";
 import { deduplicateJobs } from "./deduplicator";
 import type { JobResult, JobSource, ScanConfig } from "./types";
 
+export interface JobScannerOptions {
+  serpApiKey?: string;
+  targetCompanies?: CompanyConfig[];
+  rssFeedUrls?: string[];
+}
+
 export class JobScanner {
   private sources: JobSource[] = [];
 
-  constructor(serpApiKey?: string) {
+  constructor(options: JobScannerOptions = {}) {
+    this.sources.push(new CompanyPageSource(options.targetCompanies));
     this.sources.push(new GoogleJobsSource());
-    this.sources.push(new RSSFeedSource());
-    this.sources.push(new CompanyPageSource());
+    this.sources.push(new RSSFeedSource(options.rssFeedUrls));
 
-    if (serpApiKey) {
-      this.sources.push(new SerpAPISource(serpApiKey));
+    if (options.serpApiKey) {
+      this.sources.push(new SerpAPISource(options.serpApiKey));
     }
   }
 
@@ -35,7 +41,7 @@ export class JobScanner {
       const source = this.sources[i];
 
       if (result.status === "fulfilled") {
-        console.log(`[OK] ${source.name}: found ${result.value.length} jobs`);
+        console.log(`[OK] ${source.name}: found ${result.value.length} matching jobs`);
         allJobs.push(...result.value);
       } else {
         console.error(`[ERR] ${source.name}:`, result.reason);

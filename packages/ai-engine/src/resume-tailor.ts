@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI, type GenerativeModel } from "@google/generative-ai";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import { PROMPTS } from "./prompts";
 
 export interface TailoredResume {
@@ -21,13 +21,55 @@ export interface TailoredResume {
   changesSummary: string;
 }
 
-export class ResumeTailor {
-  private model: GenerativeModel;
+const DEFAULT_FALLBACK_MODELS = [
+  "gemini-3-flash-preview",
+  "gemini-3.1-flash-lite-preview",
+  "gemini-flash-latest",
+];
 
-  constructor(apiKey: string) {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const modelName = process.env.GEMINI_MODEL || "gemini-2.0-flash";
-    this.model = genAI.getGenerativeModel({ model: modelName });
+function isTransientError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes("503") || msg.includes("429") || msg.includes("overloaded");
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export class ResumeTailor {
+  private genAI: GoogleGenerativeAI;
+  private models: string[];
+
+  constructor(apiKey: string, modelName?: string) {
+    this.genAI = new GoogleGenerativeAI(apiKey);
+    const preferred = modelName || process.env.GEMINI_MODEL || DEFAULT_FALLBACK_MODELS[0];
+    this.models = Array.from(new Set([preferred, ...DEFAULT_FALLBACK_MODELS]));
+  }
+
+  private async generateWithFallback(prompt: string): Promise<string> {
+    let lastError: unknown;
+
+    for (const modelName of this.models) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const model = this.genAI.getGenerativeModel({
+            model: modelName,
+            generationConfig: { responseMimeType: "application/json" },
+          });
+          const result = await model.generateContent(prompt);
+          return result.response.text();
+        } catch (err) {
+          lastError = err;
+          if (isTransientError(err) && attempt === 0) {
+            await sleep(2000);
+            continue;
+          }
+          break;
+        }
+      }
+    }
+
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
   }
 
   async tailorResume(
@@ -46,13 +88,11 @@ Company: ${company}
 Title: ${jobTitle}
 
 ## Job Description:
-${jobDescription}
+${jobDescription.slice(0, 6000)}
 
 Generate the tailored resume:`;
 
-    const result = await this.model.generateContent(prompt);
-    const response = result.response.text();
-
+    const response = await this.generateWithFallback(prompt);
     const jsonMatch = response.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
       throw new Error("Failed to parse AI response as JSON");

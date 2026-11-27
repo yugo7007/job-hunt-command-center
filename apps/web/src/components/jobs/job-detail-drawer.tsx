@@ -11,10 +11,18 @@ import {
   Calendar,
   Clock,
   CheckCircle2,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteJob, updateJobDetails } from "@/lib/api/jobs";
 import { JOB_STATUS_OPTIONS, type JobStatus, type JobWithDetails } from "@/lib/types";
+
+interface AiMatchData {
+  score?: number;
+  matchedSkills?: string[];
+  missingSkills?: string[];
+  reasoning?: string;
+}
 
 interface JobDetailDrawerProps {
   job: JobWithDetails | null;
@@ -176,6 +184,48 @@ export function JobDetailDrawer({
               )}
             </span>
           </div>
+
+          {(() => {
+            const aiMatch = job.raw_data?.ai_match as AiMatchData | undefined;
+            if (!aiMatch || (!aiMatch.reasoning && !aiMatch.matchedSkills?.length && !aiMatch.missingSkills?.length)) {
+              return null;
+            }
+            return (
+              <div className="rounded-lg border bg-primary/5 p-3.5 space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  AI Match Breakdown
+                </div>
+                {aiMatch.reasoning && (
+                  <p className="text-xs text-foreground/90 leading-relaxed">{aiMatch.reasoning}</p>
+                )}
+                {aiMatch.matchedSkills && aiMatch.matchedSkills.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {aiMatch.matchedSkills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-[11px] font-medium"
+                      >
+                        + {skill}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {aiMatch.missingSkills && aiMatch.missingSkills.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {aiMatch.missingSkills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[11px] font-medium"
+                      >
+                        - {skill}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
