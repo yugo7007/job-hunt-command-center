@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, RefreshCw, Search, AlertCircle } from "lucide-react";
+import { Plus, RefreshCw, Search, AlertCircle, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { KanbanBoard } from "@/components/kanban/kanban-board";
 import { StatsBar } from "@/components/dashboard/stats-bar";
@@ -92,6 +92,18 @@ export function DashboardClient() {
       );
     });
   }, [jobs, searchQuery, minScore]);
+
+  const dueFollowUps = useMemo(() => {
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+    const cutoff = endOfToday.getTime();
+    return jobs.filter(
+      (j) =>
+        (j.status === "applied" || j.status === "interview") &&
+        j.follow_up_date &&
+        new Date(j.follow_up_date).getTime() <= cutoff
+    );
+  }, [jobs]);
 
   const moveJob = async (jobId: string, newStatus: JobStatus) => {
     const target = jobs.find((j) => j.id === jobId);
@@ -208,6 +220,26 @@ export function DashboardClient() {
           >
             Retry
           </button>
+        </div>
+      )}
+
+      {/* Follow-up Reminders Banner */}
+      {dueFollowUps.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900">
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <Clock className="h-3.5 w-3.5 text-amber-600" />
+            {dueFollowUps.length} Follow-up{dueFollowUps.length > 1 ? "s" : ""} Due:
+          </span>
+          {dueFollowUps.map((job) => (
+            <button
+              key={job.id}
+              type="button"
+              onClick={() => setSelectedJob(job)}
+              className="rounded-full border border-amber-300 bg-white px-2.5 py-0.5 font-medium hover:bg-amber-100 transition-colors"
+            >
+              {job.title} @ {job.company}
+            </button>
+          ))}
         </div>
       )}
 

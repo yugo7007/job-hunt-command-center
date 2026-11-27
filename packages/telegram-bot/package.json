@@ -8,10 +8,12 @@
     "type-check": "tsc --noEmit",
     "build": "tsc",
     "start": "tsx src/bot.ts",
-    "digest": "tsx src/daily-digest.ts"
+    "digest": "tsx src/daily-digest.ts",
+    "weekly": "tsx src/weekly-report.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
+    "gmail-client": "*",
     "node-telegram-bot-api": "^0.66.0"
   },
   "devDependencies": {
