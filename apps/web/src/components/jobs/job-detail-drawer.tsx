@@ -148,17 +148,17 @@ export function JobDetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/50"
+      className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="job-drawer-title"
     >
       <div
-        className="w-full max-w-xl bg-card h-full shadow-2xl border-l flex flex-col"
+        className="w-full max-w-xl bg-card h-full shadow-2xl border-l border-border flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b px-5 py-4">
+        <div className="flex items-center justify-between border-b border-border/80 px-5 py-4">
           <div className="min-w-0">
             <h2 id="job-drawer-title" className="text-lg font-semibold truncate">
               {job.title}
@@ -179,7 +179,7 @@ export function JobDetailDrawer({
 
         <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-5 space-y-4">
           {/* Metadata strip */}
-          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border/70 bg-surface px-3 py-2.5 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <Clock className="h-3.5 w-3.5" />
               Found {format(new Date(job.found_at), "MMM d, yyyy")}
@@ -205,7 +205,7 @@ export function JobDetailDrawer({
                 {latestResumeId && (
                   <a
                     href={`/api/resumes/${latestResumeId}/pdf`}
-                    className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent"
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent"
                   >
                     <Download className="h-3 w-3" />
                     Download PDF
@@ -252,8 +252,8 @@ export function JobDetailDrawer({
               return null;
             }
             return (
-              <div className="rounded-lg border bg-primary/5 p-3.5 space-y-2.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+              <div className="rounded-lg border border-blue-500/25 bg-blue-500/10 p-3.5 space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-400">
                   <Sparkles className="h-3.5 w-3.5" />
                   AI Match Breakdown
                 </div>
@@ -265,7 +265,7 @@ export function JobDetailDrawer({
                     {aiMatch.matchedSkills.map((skill) => (
                       <span
                         key={skill}
-                        className="rounded-full bg-emerald-500/15 text-emerald-400 px-2 py-0.5 text-[11px] font-medium"
+                        className="rounded-full bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-500/25 px-2 py-0.5 text-[11px] font-medium"
                       >
                         + {skill}
                       </span>
@@ -277,7 +277,7 @@ export function JobDetailDrawer({
                     {aiMatch.missingSkills.map((skill) => (
                       <span
                         key={skill}
-                        className="rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5 text-[11px] font-medium"
+                        className="rounded-full bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-500/25 px-2 py-0.5 text-[11px] font-medium"
                       >
                         - {skill}
                       </span>
@@ -298,7 +298,7 @@ export function JobDetailDrawer({
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
@@ -311,7 +311,7 @@ export function JobDetailDrawer({
                 required
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
           </div>
@@ -325,7 +325,7 @@ export function JobDetailDrawer({
                 type="text"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
@@ -336,7 +336,7 @@ export function JobDetailDrawer({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as JobStatus)}
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 {JOB_STATUS_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -370,7 +370,7 @@ export function JobDetailDrawer({
                 type="date"
                 value={followUpDate}
                 onChange={(e) => setFollowUpDate(e.target.value)}
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
           </div>
@@ -385,14 +385,14 @@ export function JobDetailDrawer({
                 value={sourceUrl}
                 onChange={(e) => setSourceUrl(e.target.value)}
                 placeholder="https://..."
-                className="flex-1 rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="flex-1 rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
               {sourceUrl && (
                 <a
                   href={sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm hover:bg-accent"
+                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm hover:bg-accent"
                   title="Open posting"
                 >
                   <ExternalLink className="h-4 w-4" />
@@ -410,7 +410,7 @@ export function JobDetailDrawer({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Recruiter name, interview topics, referral contact, salary expectations..."
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
@@ -423,7 +423,7 @@ export function JobDetailDrawer({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Job requirements and details..."
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 

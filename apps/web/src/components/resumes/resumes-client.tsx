@@ -170,7 +170,7 @@ export function ResumesClient() {
             onChange={(e) => setSelectedJobId(e.target.value)}
             disabled={loading || jobs.length === 0 || generating}
             aria-label="Select job to tailor resume"
-            className="flex-1 sm:w-72 rounded-lg border bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className="flex-1 sm:w-72 rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
           >
             {jobs.length === 0 ? (
               <option value="">No tracked jobs yet</option>
@@ -203,11 +203,11 @@ export function ResumesClient() {
       </div>
 
       {/* Multi-Resume Knowledge Base (.docx) */}
-      <div className="rounded-xl border bg-card p-5 space-y-4">
+      <div className="rounded-xl border border-border/80 bg-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-semibold text-sm flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-primary" />
+              <BookOpen className="h-4 w-4 text-blue-400" />
               Resume Knowledge Base (.docx / Variants)
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -215,7 +215,7 @@ export function ResumesClient() {
               so Gemini draws real bullets &amp; skills across all of them when tailoring.
             </p>
           </div>
-          <span className="rounded-full bg-primary/15 text-primary px-2.5 py-0.5 text-xs font-medium">
+          <span className="rounded-full bg-blue-500/15 text-blue-300 ring-1 ring-inset ring-blue-500/25 px-2.5 py-0.5 text-xs font-medium">
             {kbItems.length} variant{kbItems.length === 1 ? "" : "s"} active
           </span>
         </div>
@@ -226,13 +226,13 @@ export function ResumesClient() {
             value={kbLabel}
             onChange={(e) => setKbLabel(e.target.value)}
             placeholder="Track label (e.g. RF / Embedded / Board Design)"
-            className="rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className="rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
           />
           <input
             type="file"
             accept=".docx,.txt,.md,.json"
             onChange={(e) => setKbFile(e.target.files?.[0] ?? null)}
-            className="rounded-lg border bg-background px-3 py-1.5 text-xs file:mr-3 file:rounded-md file:border-0 file:bg-primary/15 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-primary"
+            className="rounded-lg border border-input bg-surface text-foreground px-3 py-1.5 text-xs file:mr-3 file:rounded-md file:border-0 file:bg-blue-500/15 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-blue-300"
           />
           <button
             type="submit"
@@ -253,7 +253,7 @@ export function ResumesClient() {
             {kbItems.map((item) => (
               <div
                 key={item.path}
-                className="flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-surface px-3 py-2 text-xs"
               >
                 <div className="min-w-0">
                   <p className="font-semibold truncate">{item.label}</p>
@@ -335,7 +335,7 @@ export function ResumesClient() {
                     </div>
 
                     {resume.job && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 text-primary px-2.5 py-0.5 text-xs font-semibold">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/15 text-blue-300 ring-1 ring-inset ring-blue-500/25 px-2.5 py-0.5 text-xs font-semibold">
                         <Sparkles className="h-3 w-3" />
                         {resume.job.match_score}%
                       </span>
@@ -343,7 +343,7 @@ export function ResumesClient() {
                   </div>
 
                   {summary && (
-                    <p className="text-xs text-foreground/85 leading-relaxed bg-muted/40 rounded-lg p-3">
+                    <p className="text-xs text-foreground/85 leading-relaxed border border-border/70 bg-surface rounded-lg p-3">
                       {summary}
                     </p>
                   )}
@@ -353,7 +353,7 @@ export function ResumesClient() {
                       {keywords.map((kw) => (
                         <span
                           key={kw}
-                          className="rounded-full bg-emerald-500/15 text-emerald-400 px-2 py-0.5 text-[11px] font-medium"
+                          className="rounded-full bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-500/25 px-2 py-0.5 text-[11px] font-medium"
                         >
                           + {kw}
                         </span>
@@ -402,7 +402,7 @@ export function ResumesClient() {
       {/* Preview Modal */}
       {previewResume && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
           onClick={() => setPreviewResume(null)}
           role="dialog"
           aria-modal="true"

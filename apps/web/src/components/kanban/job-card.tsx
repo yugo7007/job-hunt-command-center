@@ -27,10 +27,10 @@ interface JobCardProps {
 }
 
 function getScoreColor(score: number): string {
-  if (score >= 85) return "bg-emerald-500/15 text-emerald-400";
-  if (score >= 70) return "bg-blue-500/15 text-blue-400";
-  if (score >= 50) return "bg-amber-500/15 text-amber-400";
-  return "bg-red-500/15 text-red-400";
+  if (score >= 85) return "bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-500/25";
+  if (score >= 70) return "bg-blue-500/15 text-blue-300 ring-1 ring-inset ring-blue-500/25";
+  if (score >= 50) return "bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-500/25";
+  return "bg-rose-500/15 text-rose-300 ring-1 ring-inset ring-rose-500/25";
 }
 
 const statusOrder: JobStatus[] = ["new", "reviewing", "applied", "interview", "offer", "rejected"];
@@ -69,7 +69,7 @@ export function JobCardComponent({
         e.dataTransfer.effectAllowed = "move";
       }}
       onClick={() => onSelectJob(job)}
-      className="rounded-lg border bg-card p-3 shadow-sm hover:shadow-md transition-shadow cursor-pointer group active:opacity-75"
+      className="rounded-lg border border-border/80 bg-card p-3 transition-all hover:border-blue-500/40 hover:bg-accent/40 cursor-pointer group active:opacity-75"
     >
       <div className="flex items-start justify-between mb-2">
         <div className="flex items-center gap-1.5">
@@ -111,14 +111,14 @@ export function JobCardComponent({
           </span>
         )}
         {job.follow_up_date && (
-          <span className="inline-flex items-center gap-1 text-primary font-medium">
+          <span className="inline-flex items-center gap-1 text-blue-400 font-medium">
             <Calendar className="h-3 w-3" />
             {format(new Date(job.follow_up_date), "MMM d")}
           </span>
         )}
       </div>
 
-      <div className="flex items-center justify-between mt-3 pt-2 border-t">
+      <div className="flex items-center justify-between mt-3 pt-2 border-t border-border/70">
         <span className="text-xs text-muted-foreground">
           {formatDistanceToNow(new Date(job.found_at), { addSuffix: true })}
         </span>
@@ -128,7 +128,7 @@ export function JobCardComponent({
               type="button"
               onClick={handleGenerateResume}
               disabled={generatingResume}
-              className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 font-medium disabled:opacity-50"
+              className="flex items-center gap-1 text-xs text-blue-400 hover:text-blue-300 font-medium disabled:opacity-50"
               title="Generate tailored resume"
             >
               {generatingResume ? (
@@ -168,7 +168,7 @@ export function JobCardComponent({
                 e.stopPropagation();
                 onMoveJob(job.id, nextStatus);
               }}
-              className="flex items-center gap-0.5 text-xs text-primary hover:text-primary/80 font-medium ml-1"
+              className="flex items-center gap-0.5 text-xs text-blue-400 hover:text-blue-300 font-medium ml-1"
               title={`Move to ${nextStatus}`}
             >
               <ChevronRight className="h-3.5 w-3.5" />

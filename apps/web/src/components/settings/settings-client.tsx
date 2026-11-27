@@ -211,17 +211,17 @@ export function SettingsClient() {
         <>
           <div className="grid gap-6 md:grid-cols-2">
             {/* Target Roles */}
-            <div className="rounded-xl border bg-card p-6 space-y-4">
+            <div className="rounded-xl border border-border/80 bg-card p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 font-semibold">
-                  <Briefcase className="h-4 w-4 text-primary" />
+                  <Briefcase className="h-4 w-4 text-blue-400" />
                   Target Roles
                 </div>
                 <select
                   value={seniority}
                   onChange={(e) => setSeniority(e.target.value)}
                   aria-label="Seniority level"
-                  className="rounded-md border bg-background px-2.5 py-1 text-xs font-medium"
+                  className="rounded-md border border-input bg-surface text-foreground px-2.5 py-1 text-xs font-medium"
                 >
                   <option value="entry">Entry / Graduate</option>
                   <option value="junior">Junior (0–3 yrs)</option>
@@ -234,14 +234,14 @@ export function SettingsClient() {
                 {keywords.map((role) => (
                   <span
                     key={role}
-                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-3 py-1 text-xs font-medium"
+                    className="inline-flex items-center gap-1 rounded-full bg-blue-500/15 text-blue-300 ring-1 ring-inset ring-blue-500/25 px-3 py-1 text-xs font-medium"
                   >
                     {role}
                     <button
                       type="button"
                       onClick={() => setKeywords((prev) => prev.filter((k) => k !== role))}
                       aria-label={`Remove ${role}`}
-                      className="rounded-full p-0.5 hover:bg-primary/20"
+                      className="rounded-full p-0.5 hover:bg-blue-500/25"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -261,12 +261,12 @@ export function SettingsClient() {
                     }
                   }}
                   placeholder="Add role keyword..."
-                  className="flex-1 rounded-lg border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="flex-1 rounded-lg border border-input bg-surface text-foreground px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
                 <button
                   type="button"
                   onClick={addKeyword}
-                  className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm hover:bg-accent"
+                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-accent"
                 >
                   <Plus className="h-4 w-4" /> Add
                 </button>
@@ -274,9 +274,9 @@ export function SettingsClient() {
             </div>
 
             {/* Locations */}
-            <div className="rounded-xl border bg-card p-6 space-y-4">
+            <div className="rounded-xl border border-border/80 bg-card p-6 space-y-4">
               <div className="flex items-center gap-2 font-semibold">
-                <MapPin className="h-4 w-4 text-primary" />
+                <MapPin className="h-4 w-4 text-blue-400" />
                 Central Israel Locations
               </div>
 
@@ -311,12 +311,12 @@ export function SettingsClient() {
                     }
                   }}
                   placeholder="Add city (e.g. Holon)..."
-                  className="flex-1 rounded-lg border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="flex-1 rounded-lg border border-input bg-surface text-foreground px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
                 <button
                   type="button"
                   onClick={addLocation}
-                  className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm hover:bg-accent"
+                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-accent"
                 >
                   <Plus className="h-4 w-4" /> Add
                 </button>
@@ -325,9 +325,9 @@ export function SettingsClient() {
           </div>
 
           {/* Target Companies Watchlist */}
-          <div className="rounded-xl border bg-card p-6 space-y-4">
+          <div className="rounded-xl border border-border/80 bg-card p-6 space-y-4">
             <div className="flex items-center gap-2 font-semibold">
-              <Building2 className="h-4 w-4 text-primary" />
+              <Building2 className="h-4 w-4 text-blue-400" />
               Target Companies Watchlist
             </div>
 
@@ -338,14 +338,14 @@ export function SettingsClient() {
                 value={newCompanyName}
                 onChange={(e) => setNewCompanyName(e.target.value)}
                 placeholder="Company name (e.g. Mobileye)"
-                className="rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
               <input
                 type="url"
                 value={newCompanyUrl}
                 onChange={(e) => setNewCompanyUrl(e.target.value)}
                 placeholder="Careers page URL (https://...)"
-                className="rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
               <button
                 type="submit"
@@ -364,7 +364,7 @@ export function SettingsClient() {
                 companies.map((company) => (
                   <div
                     key={company.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/80 bg-surface/60 p-3"
                   >
                     <div className="min-w-0">
                       <p className="font-medium text-sm">{company.name}</p>
@@ -373,7 +373,7 @@ export function SettingsClient() {
                           href={company.career_page_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs text-primary hover:underline break-all"
+                          className="text-xs text-blue-400 hover:text-blue-300 hover:underline break-all"
                         >
                           {company.career_page_url}
                         </a>
@@ -386,7 +386,7 @@ export function SettingsClient() {
                         onClick={() => handleToggleCompany(company)}
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
                           company.active
-                            ? "bg-emerald-500/15 text-emerald-400"
+                            ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-500/25"
                             : "bg-muted text-muted-foreground"
                         }`}
                       >
@@ -409,9 +409,9 @@ export function SettingsClient() {
           </div>
 
           {/* Connected Integrations */}
-          <div className="rounded-xl border bg-card p-6 space-y-4">
+          <div className="rounded-xl border border-border/80 bg-card p-6 space-y-4">
             <div className="flex items-center gap-2 font-semibold">
-              <Plug className="h-4 w-4 text-primary" />
+              <Plug className="h-4 w-4 text-blue-400" />
               Connected Integrations
             </div>
 
@@ -426,13 +426,13 @@ export function SettingsClient() {
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="flex items-center justify-between rounded-lg border px-3 py-2.5 text-sm"
+                  className="flex items-center justify-between rounded-lg border border-border/80 bg-surface/60 px-3 py-2.5 text-sm"
                 >
                   <span className="font-medium">{item.label}</span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                       item.ready
-                        ? "bg-emerald-500/15 text-emerald-400"
+                        ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-500/25"
                         : "bg-muted text-muted-foreground"
                     }`}
                   >

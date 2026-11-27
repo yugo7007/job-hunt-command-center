@@ -43,7 +43,7 @@ export function Navbar() {
   };
 
   return (
-    <nav className="border-b bg-card/80 backdrop-blur">
+    <nav className="sticky top-0 z-40 border-b border-border bg-surface/85 backdrop-blur-md">
       <div className="container mx-auto px-4">
         <div className="flex h-16 items-center justify-between">
           <Link href="/dashboard" className="flex items-center gap-2">
@@ -51,7 +51,7 @@ export function Navbar() {
             <span className="text-lg font-bold tracking-tight">JobHunt</span>
           </Link>
 
-          <div className="hidden md:flex items-center gap-6">
+          <div className="hidden md:flex items-center gap-1.5">
             {navItems.slice(0, 4).map((item) => {
               const isActive = pathname?.startsWith(item.href);
               return (
@@ -59,8 +59,10 @@ export function Navbar() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "flex items-center gap-2 text-sm font-medium transition-colors hover:text-primary",
-                    isActive ? "text-foreground" : "text-muted-foreground"
+                    "flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                    isActive
+                      ? "bg-accent text-foreground"
+                      : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                   )}
                 >
                   <item.icon className="h-4 w-4" />
@@ -97,10 +99,12 @@ export function Navbar() {
               aria-label="Settings"
               className={cn(
                 "p-2 rounded-lg hover:bg-accent transition-colors",
-                pathname?.startsWith("/settings") && "bg-accent text-primary"
+                pathname?.startsWith("/settings")
+                  ? "bg-accent text-foreground"
+                  : "text-muted-foreground"
               )}
             >
-              <Settings className="h-5 w-5 text-muted-foreground" />
+              <Settings className="h-5 w-5" />
             </Link>
           </div>
         </div>

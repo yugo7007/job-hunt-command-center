@@ -77,17 +77,17 @@ export function AddJobModal({ open, onClose, onCreated }: AddJobModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-job-title"
     >
       <div
-        className="w-full max-w-lg rounded-xl border bg-card shadow-xl max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-lg rounded-xl border border-border bg-card shadow-2xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b px-5 py-4">
+        <div className="flex items-center justify-between border-b border-border/80 px-5 py-4">
           <h2 id="add-job-title" className="text-lg font-semibold">
             Add Job Application
           </h2>
@@ -113,7 +113,7 @@ export function AddJobModal({ open, onClose, onCreated }: AddJobModalProps) {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. System Engineer"
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
@@ -127,7 +127,7 @@ export function AddJobModal({ open, onClose, onCreated }: AddJobModalProps) {
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
                 placeholder="e.g. SolarEdge"
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
           </div>
@@ -142,7 +142,7 @@ export function AddJobModal({ open, onClose, onCreated }: AddJobModalProps) {
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="e.g. Herzliya"
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
@@ -153,7 +153,7 @@ export function AddJobModal({ open, onClose, onCreated }: AddJobModalProps) {
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as JobStatus)}
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 {JOB_STATUS_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -188,7 +188,7 @@ export function AddJobModal({ open, onClose, onCreated }: AddJobModalProps) {
                 value={sourceName}
                 onChange={(e) => setSourceName(e.target.value)}
                 placeholder="Manual / LinkedIn / Referral"
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
           </div>
@@ -202,7 +202,7 @@ export function AddJobModal({ open, onClose, onCreated }: AddJobModalProps) {
               value={sourceUrl}
               onChange={(e) => setSourceUrl(e.target.value)}
               placeholder="https://..."
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
@@ -215,7 +215,7 @@ export function AddJobModal({ open, onClose, onCreated }: AddJobModalProps) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Paste the job description or key requirements..."
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 

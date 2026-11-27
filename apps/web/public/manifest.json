@@ -4,8 +4,8 @@
   "description": "AI-powered job hunting dashboard — track applications, scan jobs, tailor resumes",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#0b1120",
-  "theme_color": "#0b1120",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
   "orientation": "any",
   "icons": [
     {

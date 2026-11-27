@@ -140,10 +140,10 @@ export function AnalyticsClient() {
         <>
           {/* KPI Cards */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <div className="rounded-xl border bg-card p-4 shadow-sm">
+            <div className="rounded-xl border border-border/80 bg-card p-4">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Tracked Jobs</span>
-                <Briefcase className="h-4 w-4 text-blue-500" />
+                <Briefcase className="h-4 w-4 text-blue-400" />
               </div>
               <p className="text-2xl font-bold mt-2">{data.totalJobs}</p>
               <p className="text-xs text-muted-foreground mt-1">
@@ -151,10 +151,10 @@ export function AnalyticsClient() {
               </p>
             </div>
 
-            <div className="rounded-xl border bg-card p-4 shadow-sm">
+            <div className="rounded-xl border border-border/80 bg-card p-4">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Applications Sent</span>
-                <Send className="h-4 w-4 text-purple-500" />
+                <Send className="h-4 w-4 text-violet-400" />
               </div>
               <p className="text-2xl font-bold mt-2">{data.totalApplications}</p>
               <p className="text-xs text-muted-foreground mt-1">
@@ -162,10 +162,10 @@ export function AnalyticsClient() {
               </p>
             </div>
 
-            <div className="rounded-xl border bg-card p-4 shadow-sm">
+            <div className="rounded-xl border border-border/80 bg-card p-4">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Response Rate</span>
-                <TrendingUp className="h-4 w-4 text-emerald-500" />
+                <TrendingUp className="h-4 w-4 text-emerald-400" />
               </div>
               <p className="text-2xl font-bold mt-2">{data.responseRate}%</p>
               <p className="text-xs text-muted-foreground mt-1">
@@ -173,10 +173,10 @@ export function AnalyticsClient() {
               </p>
             </div>
 
-            <div className="rounded-xl border bg-card p-4 shadow-sm">
+            <div className="rounded-xl border border-border/80 bg-card p-4">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Interview Rate</span>
-                <Calendar className="h-4 w-4 text-cyan-500" />
+                <Calendar className="h-4 w-4 text-cyan-400" />
               </div>
               <p className="text-2xl font-bold mt-2">{data.interviewRate}%</p>
               <p className="text-xs text-muted-foreground mt-1">
@@ -184,14 +184,14 @@ export function AnalyticsClient() {
               </p>
             </div>
 
-            <div className="rounded-xl border bg-card p-4 shadow-sm col-span-2 md:col-span-1">
+            <div className="rounded-xl border border-border/80 bg-card p-4 col-span-2 md:col-span-1">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Tailored Resumes</span>
-                <FileText className="h-4 w-4 text-amber-500" />
+                <FileText className="h-4 w-4 text-amber-400" />
               </div>
               <p className="text-2xl font-bold mt-2">{data.tailoredResumesCount}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                <Link href="/resumes" className="text-primary hover:underline">
+                <Link href="/resumes" className="text-blue-400 hover:underline">
                   Open Vault →
                 </Link>
               </p>
@@ -200,7 +200,7 @@ export function AnalyticsClient() {
 
           {/* Charts Row 1 */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border bg-card p-5 shadow-sm">
+            <div className="rounded-xl border border-border/80 bg-card p-5">
               <h2 className="font-semibold text-sm mb-4">Pipeline Stage Breakdown</h2>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
@@ -209,12 +209,15 @@ export function AnalyticsClient() {
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
                     <Tooltip
+                      cursor={{ fill: "hsl(var(--accent) / 0.45)" }}
                       contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
+                        backgroundColor: "hsl(var(--popover))",
                         borderColor: "hsl(var(--border))",
                         borderRadius: "0.5rem",
-                        color: "hsl(var(--foreground))",
+                        color: "hsl(var(--popover-foreground))",
                       }}
+                      labelStyle={{ color: "hsl(var(--muted-foreground))", fontWeight: 600, marginBottom: 4 }}
+                      itemStyle={{ color: "hsl(var(--popover-foreground))" }}
                     />
                     <Bar dataKey="count" radius={[6, 6, 0, 0]}>
                       {data.stageBreakdown.map((entry) => (
@@ -226,7 +229,7 @@ export function AnalyticsClient() {
               </div>
             </div>
 
-            <div className="rounded-xl border bg-card p-5 shadow-sm">
+            <div className="rounded-xl border border-border/80 bg-card p-5">
               <h2 className="font-semibold text-sm mb-4">AI Match Score Distribution</h2>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
@@ -235,12 +238,15 @@ export function AnalyticsClient() {
                     <XAxis dataKey="range" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
                     <Tooltip
+                      cursor={{ fill: "hsl(var(--accent) / 0.45)" }}
                       contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
+                        backgroundColor: "hsl(var(--popover))",
                         borderColor: "hsl(var(--border))",
                         borderRadius: "0.5rem",
-                        color: "hsl(var(--foreground))",
+                        color: "hsl(var(--popover-foreground))",
                       }}
+                      labelStyle={{ color: "hsl(var(--muted-foreground))", fontWeight: 600, marginBottom: 4 }}
+                      itemStyle={{ color: "hsl(var(--popover-foreground))" }}
                     />
                     <Bar dataKey="count" fill="#3b82f6" radius={[6, 6, 0, 0]} />
                   </BarChart>
@@ -250,7 +256,7 @@ export function AnalyticsClient() {
           </div>
 
           {/* 14-Day Activity Chart */}
-          <div className="rounded-xl border bg-card p-5 shadow-sm">
+          <div className="rounded-xl border border-border/80 bg-card p-5">
             <h2 className="font-semibold text-sm mb-4">14-Day Activity (Jobs Discovered vs Applied)</h2>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -259,12 +265,15 @@ export function AnalyticsClient() {
                   <XAxis dataKey="date" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
                   <Tooltip
+                    cursor={{ stroke: "hsl(var(--border))", strokeWidth: 1 }}
                     contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
+                      backgroundColor: "hsl(var(--popover))",
                       borderColor: "hsl(var(--border))",
                       borderRadius: "0.5rem",
-                      color: "hsl(var(--foreground))",
+                      color: "hsl(var(--popover-foreground))",
                     }}
+                    labelStyle={{ color: "hsl(var(--muted-foreground))", fontWeight: 600, marginBottom: 4 }}
+                    itemStyle={{ color: "hsl(var(--popover-foreground))" }}
                   />
                   <Area
                     type="monotone"
@@ -366,7 +375,7 @@ export function AnalyticsClient() {
                       <div className="flex items-center justify-between pt-1">
                         <Link
                           href="/dashboard"
-                          className="text-primary font-medium hover:underline"
+                          className="text-blue-400 font-medium hover:underline"
                         >
                           Open Board →
                         </Link>
@@ -374,7 +383,7 @@ export function AnalyticsClient() {
                           <button
                             type="button"
                             onClick={() => handleSnooze(item.applicationId)}
-                            className="rounded border bg-background px-2 py-0.5 hover:bg-accent"
+                            className="rounded border border-border bg-surface px-2 py-0.5 text-foreground hover:bg-accent"
                           >
                             Snooze +3d
                           </button>

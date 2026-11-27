@@ -11,13 +11,13 @@ interface KanbanBoardProps {
   onResumeGenerated?: (jobId: string) => void;
 }
 
-const columns: { id: JobStatus; title: string; color: string }[] = [
-  { id: "new", title: "New Matches", color: "border-t-blue-500" },
-  { id: "reviewing", title: "Reviewing", color: "border-t-amber-500" },
-  { id: "applied", title: "Applied", color: "border-t-purple-500" },
-  { id: "interview", title: "Interview", color: "border-t-cyan-500" },
-  { id: "offer", title: "Offer", color: "border-t-emerald-500" },
-  { id: "rejected", title: "Rejected", color: "border-t-red-500" },
+const columns: { id: JobStatus; title: string; color: string; dotColor: string }[] = [
+  { id: "new", title: "New Matches", color: "border-t-blue-500/80", dotColor: "bg-blue-400" },
+  { id: "reviewing", title: "Reviewing", color: "border-t-amber-500/80", dotColor: "bg-amber-400" },
+  { id: "applied", title: "Applied", color: "border-t-violet-500/80", dotColor: "bg-violet-400" },
+  { id: "interview", title: "Interview", color: "border-t-cyan-500/80", dotColor: "bg-cyan-400" },
+  { id: "offer", title: "Offer", color: "border-t-emerald-500/80", dotColor: "bg-emerald-400" },
+  { id: "rejected", title: "Rejected", color: "border-t-rose-500/80", dotColor: "bg-rose-400" },
 ];
 
 export function KanbanBoard({
@@ -40,6 +40,7 @@ export function KanbanBoard({
           id={column.id}
           title={column.title}
           color={column.color}
+          dotColor={column.dotColor}
           jobs={jobs.filter((j) => j.status === column.id)}
           onMoveJob={onMoveJob}
           onSelectJob={onSelectJob}

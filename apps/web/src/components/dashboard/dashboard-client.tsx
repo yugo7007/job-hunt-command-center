@@ -137,7 +137,7 @@ export function DashboardClient() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search title, company, city..."
-              className="w-full rounded-lg border bg-card pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full rounded-lg border border-input bg-surface text-foreground pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
@@ -145,7 +145,7 @@ export function DashboardClient() {
             value={minScore}
             onChange={(e) => setMinScore(Number(e.target.value))}
             aria-label="Minimum match score"
-            className="rounded-lg border bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className="rounded-lg border border-input bg-surface text-foreground px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
           >
             <option value={0}>All scores</option>
             <option value={70}>70%+ match</option>
@@ -159,7 +159,7 @@ export function DashboardClient() {
             type="button"
             onClick={() => loadJobs()}
             aria-label="Refresh jobs"
-            className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-2 text-sm font-medium hover:bg-accent"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium hover:bg-accent"
           >
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
             <span className="hidden sm:inline">Refresh</span>
@@ -235,7 +235,7 @@ export function DashboardClient() {
               key={job.id}
               type="button"
               onClick={() => setSelectedJob(job)}
-              className="rounded-full border border-amber-500/30 bg-card px-2.5 py-0.5 font-medium text-amber-100 hover:bg-amber-500/20 transition-colors"
+              className="rounded-full border border-amber-500/30 bg-card px-2.5 py-0.5 font-medium text-amber-200 hover:bg-amber-500/20 transition-colors"
             >
               {job.title} @ {job.company}
             </button>
@@ -248,7 +248,7 @@ export function DashboardClient() {
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 h-64">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="rounded-xl border bg-muted/30 animate-pulse p-4" />
+              <div key={i} className="rounded-xl border border-border/80 bg-surface animate-pulse p-4" />
             ))}
           </div>
         ) : (

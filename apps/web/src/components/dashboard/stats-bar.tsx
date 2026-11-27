@@ -12,12 +12,12 @@ const statConfig: {
   color: string;
   bg: string;
 }[] = [
-  { key: "new", label: "New Matches", icon: Eye, color: "text-blue-400", bg: "bg-blue-500/15" },
-  { key: "reviewing", label: "Reviewing", icon: Briefcase, color: "text-amber-400", bg: "bg-amber-500/15" },
-  { key: "applied", label: "Applied", icon: Send, color: "text-purple-400", bg: "bg-purple-500/15" },
-  { key: "interview", label: "Interviews", icon: Calendar, color: "text-cyan-400", bg: "bg-cyan-500/15" },
-  { key: "offer", label: "Offers", icon: Trophy, color: "text-emerald-400", bg: "bg-emerald-500/15" },
-  { key: "rejected", label: "Rejected", icon: XCircle, color: "text-red-400", bg: "bg-red-500/15" },
+  { key: "new", label: "New Matches", icon: Eye, color: "text-blue-400", bg: "bg-blue-500/12 ring-1 ring-inset ring-blue-500/20" },
+  { key: "reviewing", label: "Reviewing", icon: Briefcase, color: "text-amber-400", bg: "bg-amber-500/12 ring-1 ring-inset ring-amber-500/20" },
+  { key: "applied", label: "Applied", icon: Send, color: "text-purple-400", bg: "bg-purple-500/12 ring-1 ring-inset ring-purple-500/20" },
+  { key: "interview", label: "Interviews", icon: Calendar, color: "text-cyan-400", bg: "bg-cyan-500/12 ring-1 ring-inset ring-cyan-500/20" },
+  { key: "offer", label: "Offers", icon: Trophy, color: "text-emerald-400", bg: "bg-emerald-500/12 ring-1 ring-inset ring-emerald-500/20" },
+  { key: "rejected", label: "Rejected", icon: XCircle, color: "text-rose-400", bg: "bg-rose-500/12 ring-1 ring-inset ring-rose-500/20" },
 ];
 
 export function StatsBar({ counts }: StatsBarProps) {
@@ -26,7 +26,7 @@ export function StatsBar({ counts }: StatsBarProps) {
       {statConfig.map((stat) => (
         <div
           key={stat.key}
-          className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-sm"
+          className="flex items-center gap-3 rounded-xl border border-border/80 bg-card p-3 transition-colors hover:border-border"
         >
           <div className={`rounded-lg p-2 ${stat.bg}`}>
             <stat.icon className={`h-4 w-4 ${stat.color}`} />
