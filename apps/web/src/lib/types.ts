@@ -1,5 +1,21 @@
 export type JobStatus = "new" | "reviewing" | "applied" | "interview" | "offer" | "rejected";
 
+export const APPLICATION_STATUSES: readonly JobStatus[] = [
+  "applied",
+  "interview",
+  "offer",
+  "rejected",
+];
+
+export const JOB_STATUS_OPTIONS: { value: JobStatus; label: string }[] = [
+  { value: "new", label: "New Matches" },
+  { value: "reviewing", label: "Reviewing" },
+  { value: "applied", label: "Applied" },
+  { value: "interview", label: "Interview" },
+  { value: "offer", label: "Offer" },
+  { value: "rejected", label: "Rejected" },
+];
+
 export interface Job {
   id: string;
   title: string;
@@ -61,14 +77,37 @@ export interface SearchConfig {
   active: boolean;
 }
 
-export interface DashboardJobCard {
+export interface JobWithDetails {
   id: string;
   title: string;
   company: string;
   location: string;
-  matchScore: number;
+  description: string;
+  source_url: string;
+  source_name: string;
+  match_score: number;
   status: JobStatus;
-  sourceUrl: string;
-  foundAt: string;
-  hasResume: boolean;
+  raw_data: Record<string, unknown>;
+  found_at: string;
+  created_at: string;
+  notes: string;
+  follow_up_date: string | null;
+  applied_at: string | null;
+  application_id: string | null;
+  has_resume: boolean;
+}
+
+export interface NewJobInput {
+  title: string;
+  company: string;
+  location: string;
+  match_score: number;
+  status: JobStatus;
+  source_url: string;
+  source_name: string;
+  description: string;
+}
+
+export function isApplicationStatus(status: JobStatus): boolean {
+  return APPLICATION_STATUSES.includes(status);
 }

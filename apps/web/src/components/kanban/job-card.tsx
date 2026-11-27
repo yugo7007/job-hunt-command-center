@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 import {
   MapPin,
   ExternalLink,
@@ -10,13 +10,16 @@ import {
   Sparkles,
   MoreHorizontal,
   Check,
+  StickyNote,
+  Calendar,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { DashboardJobCard, JobStatus } from "@/lib/types";
+import type { JobStatus, JobWithDetails } from "@/lib/types";
 
 interface JobCardProps {
-  job: DashboardJobCard;
+  job: JobWithDetails;
   onMoveJob: (jobId: string, newStatus: JobStatus) => void;
+  onSelectJob: (job: JobWithDetails) => void;
 }
 
 function getScoreColor(score: number): string {
@@ -28,25 +31,43 @@ function getScoreColor(score: number): string {
 
 const statusOrder: JobStatus[] = ["new", "reviewing", "applied", "interview", "offer", "rejected"];
 
-export function JobCardComponent({ job, onMoveJob }: JobCardProps) {
+export function JobCardComponent({ job, onMoveJob, onSelectJob }: JobCardProps) {
   const [showActions, setShowActions] = useState(false);
   const currentIndex = statusOrder.indexOf(job.status);
   const nextStatus = currentIndex < statusOrder.length - 2 ? statusOrder[currentIndex + 1] : null;
 
   return (
-    <div className="rounded-lg border bg-card p-3 shadow-sm hover:shadow-md transition-shadow group">
+    <div
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", job.id);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      onClick={() => onSelectJob(job)}
+      className="rounded-lg border bg-card p-3 shadow-sm hover:shadow-md transition-shadow cursor-pointer group active:opacity-75"
+    >
       <div className="flex items-start justify-between mb-2">
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${getScoreColor(
-            job.matchScore
-          )}`}
-        >
-          <Sparkles className="h-3 w-3" />
-          {job.matchScore}%
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${getScoreColor(
+              job.match_score
+            )}`}
+          >
+            <Sparkles className="h-3 w-3" />
+            {job.match_score}%
+          </span>
+          {job.notes && (
+            <span title="Has notes" className="text-amber-500">
+              <StickyNote className="h-3.5 w-3.5" />
+            </span>
+          )}
+        </div>
         <button
           type="button"
-          onClick={() => setShowActions((prev) => !prev)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowActions((prev) => !prev);
+          }}
           aria-label="More actions"
           className="opacity-70 group-hover:opacity-100 p-1 rounded hover:bg-accent transition-all"
         >
@@ -57,20 +78,33 @@ export function JobCardComponent({ job, onMoveJob }: JobCardProps) {
       <h4 className="font-semibold text-sm leading-tight">{job.title}</h4>
       <p className="text-sm text-muted-foreground mt-0.5">{job.company}</p>
 
-      <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
-        <MapPin className="h-3 w-3" />
-        {job.location}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground">
+        {job.location && (
+          <span className="inline-flex items-center gap-1">
+            <MapPin className="h-3 w-3" />
+            {job.location}
+          </span>
+        )}
+        {job.follow_up_date && (
+          <span className="inline-flex items-center gap-1 text-primary font-medium">
+            <Calendar className="h-3 w-3" />
+            {format(new Date(job.follow_up_date), "MMM d")}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center justify-between mt-3 pt-2 border-t">
         <span className="text-xs text-muted-foreground">
-          {formatDistanceToNow(new Date(job.foundAt), { addSuffix: true })}
+          {formatDistanceToNow(new Date(job.found_at), { addSuffix: true })}
         </span>
         <div className="flex items-center gap-1">
-          {!job.hasResume ? (
+          {!job.has_resume ? (
             <button
               type="button"
-              onClick={() => toast.info(`Resume tailoring queued for ${job.company}`)}
+              onClick={(e) => {
+                e.stopPropagation();
+                toast.info(`AI resume tailoring for ${job.company} arrives in Phase 4.`);
+              }}
               className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 font-medium"
               title="Generate tailored resume"
             >
@@ -83,19 +117,25 @@ export function JobCardComponent({ job, onMoveJob }: JobCardProps) {
               <Check className="h-3 w-3" />
             </span>
           )}
-          <a
-            href={job.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Open ${job.title} posting`}
-            className="p-1 rounded hover:bg-accent"
-          >
-            <ExternalLink className="h-3 w-3 text-muted-foreground" />
-          </a>
+          {job.source_url && (
+            <a
+              href={job.source_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Open ${job.title} posting`}
+              className="p-1 rounded hover:bg-accent"
+            >
+              <ExternalLink className="h-3 w-3 text-muted-foreground" />
+            </a>
+          )}
           {nextStatus && (
             <button
               type="button"
-              onClick={() => onMoveJob(job.id, nextStatus)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onMoveJob(job.id, nextStatus);
+              }}
               className="flex items-center gap-0.5 text-xs text-primary hover:text-primary/80 font-medium ml-1"
               title={`Move to ${nextStatus}`}
             >
@@ -106,7 +146,10 @@ export function JobCardComponent({ job, onMoveJob }: JobCardProps) {
       </div>
 
       {showActions && (
-        <div className="mt-2 pt-2 border-t space-y-1">
+        <div
+          className="mt-2 pt-2 border-t space-y-1"
+          onClick={(e) => e.stopPropagation()}
+        >
           {statusOrder
             .filter((s) => s !== job.status)
             .map((status) => (

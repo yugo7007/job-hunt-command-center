@@ -1,11 +1,13 @@
 "use client";
 
 import { KanbanColumn } from "./kanban-column";
-import type { DashboardJobCard, JobStatus } from "@/lib/types";
+import type { JobStatus, JobWithDetails } from "@/lib/types";
 
 interface KanbanBoardProps {
-  jobs: DashboardJobCard[];
+  jobs: JobWithDetails[];
+  visibleStatus: JobStatus | "all";
   onMoveJob: (jobId: string, newStatus: JobStatus) => void;
+  onSelectJob: (job: JobWithDetails) => void;
 }
 
 const columns: { id: JobStatus; title: string; color: string }[] = [
@@ -17,16 +19,28 @@ const columns: { id: JobStatus; title: string; color: string }[] = [
   { id: "rejected", title: "Rejected", color: "border-t-red-500" },
 ];
 
-export function KanbanBoard({ jobs, onMoveJob }: KanbanBoardProps) {
+export function KanbanBoard({
+  jobs,
+  visibleStatus,
+  onMoveJob,
+  onSelectJob,
+}: KanbanBoardProps) {
+  const activeColumns =
+    visibleStatus === "all"
+      ? columns
+      : columns.filter((col) => col.id === visibleStatus);
+
   return (
-    <div className="flex gap-4 h-full overflow-x-auto pb-4">
-      {columns.map((column) => (
+    <div className="flex gap-4 h-full overflow-x-auto pb-4 snap-x snap-mandatory md:snap-none">
+      {activeColumns.map((column) => (
         <KanbanColumn
           key={column.id}
+          id={column.id}
           title={column.title}
           color={column.color}
           jobs={jobs.filter((j) => j.status === column.id)}
           onMoveJob={onMoveJob}
+          onSelectJob={onSelectJob}
         />
       ))}
     </div>

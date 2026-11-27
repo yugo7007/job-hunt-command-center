@@ -1,0 +1,356 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { format } from "date-fns";
+import {
+  X,
+  ExternalLink,
+  Save,
+  Trash2,
+  FileText,
+  Calendar,
+  Clock,
+  CheckCircle2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { deleteJob, updateJobDetails } from "@/lib/api/jobs";
+import { JOB_STATUS_OPTIONS, type JobStatus, type JobWithDetails } from "@/lib/types";
+
+interface JobDetailDrawerProps {
+  job: JobWithDetails | null;
+  onClose: () => void;
+  onUpdated: (job: JobWithDetails) => void;
+  onDeleted: (jobId: string) => void;
+}
+
+export function JobDetailDrawer({
+  job,
+  onClose,
+  onUpdated,
+  onDeleted,
+}: JobDetailDrawerProps) {
+  const [title, setTitle] = useState("");
+  const [company, setCompany] = useState("");
+  const [location, setLocation] = useState("");
+  const [matchScore, setMatchScore] = useState(0);
+  const [status, setStatus] = useState<JobStatus>("new");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [description, setDescription] = useState("");
+  const [notes, setNotes] = useState("");
+  const [followUpDate, setFollowUpDate] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!job) return;
+    setTitle(job.title);
+    setCompany(job.company);
+    setLocation(job.location);
+    setMatchScore(job.match_score);
+    setStatus(job.status);
+    setSourceUrl(job.source_url);
+    setDescription(job.description);
+    setNotes(job.notes);
+    setFollowUpDate(job.follow_up_date ? job.follow_up_date.slice(0, 10) : "");
+    setConfirmDelete(false);
+  }, [job]);
+
+  useEffect(() => {
+    if (!job) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [job, onClose]);
+
+  if (!job) return null;
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !company.trim()) {
+      toast.error("Title and company are required.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const updated = await updateJobDetails(job, {
+        title,
+        company,
+        location,
+        match_score: matchScore,
+        status,
+        source_url: sourceUrl,
+        description,
+        notes,
+        follow_up_date: followUpDate ? new Date(`${followUpDate}T09:00:00Z`).toISOString() : null,
+      });
+      toast.success("Changes saved");
+      onUpdated(updated);
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save changes.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      await deleteJob(job.id);
+      toast.success(`Deleted ${job.title}`);
+      onDeleted(job.id);
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete job.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/50"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="job-drawer-title"
+    >
+      <div
+        className="w-full max-w-xl bg-card h-full shadow-2xl border-l flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b px-5 py-4">
+          <div className="min-w-0">
+            <h2 id="job-drawer-title" className="text-lg font-semibold truncate">
+              {job.title}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {job.company} · Source: {job.source_name || "Manual"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close drawer"
+            className="rounded-lg p-1.5 hover:bg-accent"
+          >
+            <X className="h-5 w-5 text-muted-foreground" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-5 space-y-4">
+          {/* Metadata strip */}
+          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5" />
+              Found {format(new Date(job.found_at), "MMM d, yyyy")}
+            </span>
+            {job.applied_at && (
+              <span className="inline-flex items-center gap-1 text-purple-600 font-medium">
+                <Calendar className="h-3.5 w-3.5" />
+                Applied {format(new Date(job.applied_at), "MMM d, yyyy")}
+              </span>
+            )}
+            <span
+              className={`inline-flex items-center gap-1 font-medium ${
+                job.has_resume ? "text-emerald-600" : "text-muted-foreground"
+              }`}
+            >
+              {job.has_resume ? (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Tailored resume ready
+                </>
+              ) : (
+                <>
+                  <FileText className="h-3.5 w-3.5" /> Resume tailor ready in Phase 4
+                </>
+              )}
+            </span>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                Job Title *
+              </label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                Company *
+              </label>
+              <input
+                type="text"
+                required
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                Location
+              </label>
+              <input
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                Stage
+              </label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as JobStatus)}
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              >
+                {JOB_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                Match Score ({matchScore}%)
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={matchScore}
+                onChange={(e) => setMatchScore(Number(e.target.value))}
+                className="w-full accent-primary mt-2"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                Follow-up Reminder Date
+              </label>
+              <input
+                type="date"
+                value={followUpDate}
+                onChange={(e) => setFollowUpDate(e.target.value)}
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
+              Job Posting URL
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={sourceUrl}
+                onChange={(e) => setSourceUrl(e.target.value)}
+                placeholder="https://..."
+                className="flex-1 rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+              {sourceUrl && (
+                <a
+                  href={sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm hover:bg-accent"
+                  title="Open posting"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
+              Application Notes
+            </label>
+            <textarea
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Recruiter name, interview topics, referral contact, salary expectations..."
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
+              Job Description
+            </label>
+            <textarea
+              rows={5}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Job requirements and details..."
+              className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
+          <div className="flex items-center justify-between pt-3 border-t">
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={deleting}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                confirmDelete
+                  ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  : "text-destructive hover:bg-destructive/10"
+              }`}
+            >
+              <Trash2 className="h-4 w-4" />
+              {deleting ? "Deleting..." : confirmDelete ? "Confirm Delete" : "Delete"}
+            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-accent"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              >
+                <Save className="h-4 w-4" />
+                {saving ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

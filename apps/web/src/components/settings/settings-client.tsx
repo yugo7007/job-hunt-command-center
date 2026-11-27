@@ -1,0 +1,396 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  Building2,
+  MapPin,
+  Briefcase,
+  Plus,
+  X,
+  Save,
+  Trash2,
+  Power,
+  AlertCircle,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  addTargetCompany,
+  deleteTargetCompany,
+  fetchSearchConfig,
+  fetchTargetCompanies,
+  toggleTargetCompany,
+  updateSearchConfig,
+} from "@/lib/api/settings";
+import type { SearchConfig, TargetCompany } from "@/lib/types";
+
+export function SettingsClient() {
+  const [config, setConfig] = useState<SearchConfig | null>(null);
+  const [keywords, setKeywords] = useState<string[]>([]);
+  const [locations, setLocations] = useState<string[]>([]);
+  const [seniority, setSeniority] = useState("junior");
+  const [newKeyword, setNewKeyword] = useState("");
+  const [newLocation, setNewLocation] = useState("");
+  const [savingConfig, setSavingConfig] = useState(false);
+
+  const [companies, setCompanies] = useState<TargetCompany[]>([]);
+  const [newCompanyName, setNewCompanyName] = useState("");
+  const [newCompanyUrl, setNewCompanyUrl] = useState("");
+  const [addingCompany, setAddingCompany] = useState(false);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadSettings = useCallback(async () => {
+    setError(null);
+    try {
+      const [cfg, compList] = await Promise.all([
+        fetchSearchConfig(),
+        fetchTargetCompanies(),
+      ]);
+      if (cfg) {
+        setConfig(cfg);
+        setKeywords(cfg.keywords ?? []);
+        setLocations(cfg.locations ?? []);
+        setSeniority(cfg.seniority || "junior");
+      }
+      setCompanies(compList);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load settings.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
+
+  const addKeyword = () => {
+    const trimmed = newKeyword.trim();
+    if (!trimmed || keywords.includes(trimmed)) return;
+    setKeywords((prev) => [...prev, trimmed]);
+    setNewKeyword("");
+  };
+
+  const addLocation = () => {
+    const trimmed = newLocation.trim();
+    if (!trimmed || locations.includes(trimmed)) return;
+    setLocations((prev) => [...prev, trimmed]);
+    setNewLocation("");
+  };
+
+  const handleSaveConfig = async () => {
+    if (!config) {
+      toast.error("No search config row found in Supabase.");
+      return;
+    }
+    setSavingConfig(true);
+    try {
+      const updated = await updateSearchConfig(config.id, {
+        keywords,
+        locations,
+        seniority,
+      });
+      setConfig(updated);
+      toast.success("Search settings saved");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save settings.");
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const handleAddCompany = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCompanyName.trim()) {
+      toast.error("Company name is required.");
+      return;
+    }
+    setAddingCompany(true);
+    try {
+      const created = await addTargetCompany(newCompanyName, newCompanyUrl);
+      setCompanies((prev) => [...prev, created]);
+      setNewCompanyName("");
+      setNewCompanyUrl("");
+      toast.success(`Added ${created.name} to watchlist`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to add company.");
+    } finally {
+      setAddingCompany(false);
+    }
+  };
+
+  const handleToggleCompany = async (company: TargetCompany) => {
+    const nextActive = !company.active;
+    setCompanies((prev) =>
+      prev.map((c) => (c.id === company.id ? { ...c, active: nextActive } : c))
+    );
+    try {
+      await toggleTargetCompany(company.id, nextActive);
+      toast.success(`${company.name} ${nextActive ? "activated" : "paused"}`);
+    } catch (err) {
+      setCompanies((prev) =>
+        prev.map((c) => (c.id === company.id ? { ...c, active: company.active } : c))
+      );
+      toast.error(err instanceof Error ? err.message : "Failed to update company.");
+    }
+  };
+
+  const handleDeleteCompany = async (company: TargetCompany) => {
+    const prev = companies;
+    setCompanies((list) => list.filter((c) => c.id !== company.id));
+    try {
+      await deleteTargetCompany(company.id);
+      toast.success(`Removed ${company.name}`);
+    } catch (err) {
+      setCompanies(prev);
+      toast.error(err instanceof Error ? err.message : "Failed to delete company.");
+    }
+  };
+
+  return (
+    <div className="container mx-auto px-4 py-8 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Scanner &amp; Profile Settings</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Live search roles, Central Israel locations, and target companies stored in Supabase.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleSaveConfig}
+          disabled={savingConfig || loading || !config}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+        >
+          <Save className="h-4 w-4" />
+          {savingConfig ? "Saving..." : "Save Search Settings"}
+        </button>
+      </div>
+
+      {error && (
+        <div className="flex items-center justify-between rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <span className="inline-flex items-center gap-2">
+            <AlertCircle className="h-4 w-4" /> {error}
+          </span>
+          <button
+            type="button"
+            onClick={() => loadSettings()}
+            className="rounded-md bg-background px-3 py-1 text-xs font-medium text-foreground border"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="h-48 rounded-xl border bg-muted/30 animate-pulse" />
+          <div className="h-48 rounded-xl border bg-muted/30 animate-pulse" />
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-6 md:grid-cols-2">
+            {/* Target Roles */}
+            <div className="rounded-xl border bg-card p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 font-semibold">
+                  <Briefcase className="h-4 w-4 text-primary" />
+                  Target Roles
+                </div>
+                <select
+                  value={seniority}
+                  onChange={(e) => setSeniority(e.target.value)}
+                  aria-label="Seniority level"
+                  className="rounded-md border bg-background px-2.5 py-1 text-xs font-medium"
+                >
+                  <option value="entry">Entry / Graduate</option>
+                  <option value="junior">Junior (0–3 yrs)</option>
+                  <option value="mid">Mid-level (3–5 yrs)</option>
+                  <option value="any">Any Level</option>
+                </select>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {keywords.map((role) => (
+                  <span
+                    key={role}
+                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-3 py-1 text-xs font-medium"
+                  >
+                    {role}
+                    <button
+                      type="button"
+                      onClick={() => setKeywords((prev) => prev.filter((k) => k !== role))}
+                      aria-label={`Remove ${role}`}
+                      className="rounded-full p-0.5 hover:bg-primary/20"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newKeyword}
+                  onChange={(e) => setNewKeyword(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addKeyword();
+                    }
+                  }}
+                  placeholder="Add role keyword..."
+                  className="flex-1 rounded-lg border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                <button
+                  type="button"
+                  onClick={addKeyword}
+                  className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm hover:bg-accent"
+                >
+                  <Plus className="h-4 w-4" /> Add
+                </button>
+              </div>
+            </div>
+
+            {/* Locations */}
+            <div className="rounded-xl border bg-card p-6 space-y-4">
+              <div className="flex items-center gap-2 font-semibold">
+                <MapPin className="h-4 w-4 text-primary" />
+                Central Israel Locations
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {locations.map((loc) => (
+                  <span
+                    key={loc}
+                    className="inline-flex items-center gap-1 rounded-full bg-secondary text-secondary-foreground px-3 py-1 text-xs font-medium"
+                  >
+                    {loc}
+                    <button
+                      type="button"
+                      onClick={() => setLocations((prev) => prev.filter((l) => l !== loc))}
+                      aria-label={`Remove ${loc}`}
+                      className="rounded-full p-0.5 hover:bg-black/10"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newLocation}
+                  onChange={(e) => setNewLocation(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addLocation();
+                    }
+                  }}
+                  placeholder="Add city (e.g. Holon)..."
+                  className="flex-1 rounded-lg border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                <button
+                  type="button"
+                  onClick={addLocation}
+                  className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm hover:bg-accent"
+                >
+                  <Plus className="h-4 w-4" /> Add
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Target Companies Watchlist */}
+          <div className="rounded-xl border bg-card p-6 space-y-4">
+            <div className="flex items-center gap-2 font-semibold">
+              <Building2 className="h-4 w-4 text-primary" />
+              Target Companies Watchlist
+            </div>
+
+            <form onSubmit={handleAddCompany} className="grid gap-3 sm:grid-cols-[1fr_1.5fr_auto]">
+              <input
+                type="text"
+                required
+                value={newCompanyName}
+                onChange={(e) => setNewCompanyName(e.target.value)}
+                placeholder="Company name (e.g. Mobileye)"
+                className="rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+              <input
+                type="url"
+                value={newCompanyUrl}
+                onChange={(e) => setNewCompanyUrl(e.target.value)}
+                placeholder="Careers page URL (https://...)"
+                className="rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+              <button
+                type="submit"
+                disabled={addingCompany}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              >
+                <Plus className="h-4 w-4" />
+                {addingCompany ? "Adding..." : "Add Company"}
+              </button>
+            </form>
+
+            <div className="space-y-2">
+              {companies.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No target companies yet.</p>
+              ) : (
+                companies.map((company) => (
+                  <div
+                    key={company.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm">{company.name}</p>
+                      {company.career_page_url && (
+                        <a
+                          href={company.career_page_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-primary hover:underline break-all"
+                        >
+                          {company.career_page_url}
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleCompany(company)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
+                          company.active
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        <Power className="h-3 w-3" />
+                        {company.active ? "Active" : "Paused"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCompany(company)}
+                        aria-label={`Delete ${company.name}`}
+                        className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
