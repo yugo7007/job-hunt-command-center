@@ -67,6 +67,7 @@ function loadRootEnvLocal(): void {
   const candidates = [
     path.resolve(process.cwd(), ".env.local"),
     path.resolve(process.cwd(), "../../.env.local"),
+    path.resolve(process.cwd(), "../../apps/web/.env.local"),
   ];
 
   for (const filePath of candidates) {
@@ -81,7 +82,6 @@ function loadRootEnvLocal(): void {
         process.env[key] = val;
       }
     }
-    break;
   }
 }
 
@@ -164,6 +164,9 @@ async function main() {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const geminiApiKey = process.env.GEMINI_API_KEY;
   const serpApiKey = process.env.SERPAPI_KEY;
+  const gmailClientId = process.env.GMAIL_CLIENT_ID;
+  const gmailClientSecret = process.env.GMAIL_CLIENT_SECRET;
+  const gmailRefreshToken = process.env.GMAIL_REFRESH_TOKEN;
   const telegramBotToken = process.env.TELEGRAM_BOT_TOKEN;
   const telegramChatId = process.env.TELEGRAM_CHAT_ID;
   const maxJobsPerRun = Number(process.env.MAX_JOBS_PER_RUN || 15);
@@ -217,7 +220,16 @@ async function main() {
     console.log("Supabase credentials not set; running scanner in dry-run mode.");
   }
 
-  const scanner = new JobScanner({ serpApiKey, targetCompanies });
+  const gmail =
+    gmailClientId && gmailClientSecret && gmailRefreshToken
+      ? {
+          clientId: gmailClientId,
+          clientSecret: gmailClientSecret,
+          refreshToken: gmailRefreshToken,
+        }
+      : undefined;
+
+  const scanner = new JobScanner({ serpApiKey, targetCompanies, gmail });
   const newJobs = await scanner.scan(scanConfig, existingHashes);
 
   if (newJobs.length === 0) {

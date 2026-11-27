@@ -45,18 +45,36 @@ const CORE_ENGINEERING_PATTERNS = [
   /\belectronics/i,
 ];
 
+const OVER_SENIOR_TITLE_PATTERNS = [
+  /\bprincipal\b/i,
+  /\bstaff\b/i,
+  /\bdirector\b/i,
+  /\bvp\b/i,
+  /\bvice president\b/i,
+  /\bhead of\b/i,
+  /\bchief\b/i,
+  /\bdistinguished\b/i,
+  /\bfellow\b/i,
+];
+
 const CENTRAL_ISRAEL_FALLBACKS = [
   "israel",
   "tel aviv",
+  "tel aviv district",
   "herzliya",
+  "herzliyya",
   "kfar saba",
   "rishon lezion",
   "rehovot",
   "ness ziona",
+  "nes ziona",
+  "beer yaakov",
+  "be'er ya'akov",
   "ashdod",
   "raanana",
   "ra'anana",
   "petah tikva",
+  "petah tikwa",
   "netanya",
   "ramat hasharon",
   "hod hasharon",
@@ -65,6 +83,23 @@ const CENTRAL_ISRAEL_FALLBACKS = [
   "bnei brak",
   "modiin",
   "yavne",
+  "center district",
+  "central district",
+  "yehud",
+  "or yehuda",
+  "lod",
+  "rosh haayin",
+  "airport city",
+  "givatayim",
+  "bat yam",
+  "shoham",
+  "kiryat ono",
+  "ramla",
+  "kfar netter",
+  "haifa",
+  "jerusalem",
+  "yokneam",
+  "caesarea",
 ];
 
 export function stripHtml(input: string): string {
@@ -135,4 +170,15 @@ export function isRelevantEngineeringRole(
   }
 
   return false;
+}
+
+/**
+ * Excludes clearly over-senior titles (e.g. Principal, Director, VP) when targeting entry/junior roles.
+ */
+export function isOverSeniorRole(title: string, seniority: string): boolean {
+  const normalizedSeniority = seniority.toLowerCase().trim();
+  if (normalizedSeniority !== "junior" && normalizedSeniority !== "entry") {
+    return false;
+  }
+  return OVER_SENIOR_TITLE_PATTERNS.some((pattern) => pattern.test(title));
 }

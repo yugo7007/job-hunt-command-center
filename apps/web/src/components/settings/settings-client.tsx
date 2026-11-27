@@ -15,6 +15,7 @@ import {
   Send,
   RefreshCw,
   Webhook,
+  Linkedin,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -24,6 +25,7 @@ interface IntegrationStatus {
   gemini: boolean;
   telegram: boolean;
   gmail: boolean;
+  linkedinAlerts: boolean;
   serpapi: boolean;
 }
 import {
@@ -55,6 +57,7 @@ export function SettingsClient() {
   const [integrations, setIntegrations] = useState<IntegrationStatus | null>(null);
   const [telegramBusy, setTelegramBusy] = useState(false);
   const [gmailSyncing, setGmailSyncing] = useState(false);
+  const [linkedinSyncing, setLinkedinSyncing] = useState(false);
 
   const loadSettings = useCallback(async () => {
     setError(null);
@@ -422,7 +425,8 @@ export function SettingsClient() {
                 { label: "Gemini AI", ready: integrations?.gemini },
                 { label: "Telegram Bot", ready: integrations?.telegram },
                 { label: "Gmail OAuth", ready: integrations?.gmail },
-                { label: "SerpAPI (Optional)", ready: integrations?.serpapi },
+                { label: "LinkedIn Email Alerts", ready: integrations?.linkedinAlerts },
+                { label: "SerpAPI (Saved Option)", ready: integrations?.serpapi, fallback: "Saved for later" },
               ].map((item) => (
                 <div
                   key={item.label}
@@ -436,7 +440,7 @@ export function SettingsClient() {
                         : "bg-muted text-muted-foreground"
                     }`}
                   >
-                    {item.ready ? "Connected" : "Not configured"}
+                    {item.ready ? "Connected" : item.fallback || "Not configured"}
                   </span>
                 </div>
               ))}
@@ -515,6 +519,36 @@ export function SettingsClient() {
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${gmailSyncing ? "animate-spin" : ""}`} />
                 Sync Gmail Inbox Now
+              </button>
+
+              <button
+                type="button"
+                disabled={linkedinSyncing}
+                onClick={async () => {
+                  setLinkedinSyncing(true);
+                  try {
+                    const res = await fetch("/api/linkedin/sync", { method: "POST" });
+                    const data = (await res.json()) as {
+                      insertedCount?: number;
+                      foundCount?: number;
+                      error?: string;
+                    };
+                    if (!res.ok) throw new Error(data.error || "LinkedIn alerts sync failed.");
+                    toast.success(
+                      `LinkedIn alerts synced: ${data.insertedCount ?? 0} new job(s) imported (${data.foundCount ?? 0} matched)`
+                    );
+                  } catch (err) {
+                    toast.error(
+                      err instanceof Error ? err.message : "LinkedIn alerts sync failed."
+                    );
+                  } finally {
+                    setLinkedinSyncing(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-50"
+              >
+                <Linkedin className={`h-3.5 w-3.5 text-blue-400 ${linkedinSyncing ? "animate-pulse" : ""}`} />
+                {linkedinSyncing ? "Syncing LinkedIn Alerts..." : "Sync LinkedIn Alerts Now"}
               </button>
             </div>
           </div>

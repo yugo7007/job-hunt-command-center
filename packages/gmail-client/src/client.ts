@@ -50,6 +50,7 @@ export class GmailClient {
     const result = await this.gmail.users.messages.get({
       userId: "me",
       id: messageId,
+      format: "full",
     });
 
     return result.data;

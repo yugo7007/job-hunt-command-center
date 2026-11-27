@@ -22,6 +22,11 @@ export async function GET() {
         process.env.GMAIL_CLIENT_SECRET &&
         process.env.GMAIL_REFRESH_TOKEN
     ),
+    linkedinAlerts: Boolean(
+      process.env.GMAIL_CLIENT_ID &&
+        process.env.GMAIL_CLIENT_SECRET &&
+        process.env.GMAIL_REFRESH_TOKEN
+    ),
     serpapi: Boolean(process.env.SERPAPI_KEY),
   });
 }
