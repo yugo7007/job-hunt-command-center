@@ -1,0 +1,129 @@
+"use client";
+
+import { useState } from "react";
+import { formatDistanceToNow } from "date-fns";
+import {
+  MapPin,
+  ExternalLink,
+  FileText,
+  ChevronRight,
+  Sparkles,
+  MoreHorizontal,
+  Check,
+} from "lucide-react";
+import { toast } from "sonner";
+import type { DashboardJobCard, JobStatus } from "@/lib/types";
+
+interface JobCardProps {
+  job: DashboardJobCard;
+  onMoveJob: (jobId: string, newStatus: JobStatus) => void;
+}
+
+function getScoreColor(score: number): string {
+  if (score >= 85) return "bg-emerald-100 text-emerald-700";
+  if (score >= 70) return "bg-blue-100 text-blue-700";
+  if (score >= 50) return "bg-amber-100 text-amber-700";
+  return "bg-red-100 text-red-700";
+}
+
+const statusOrder: JobStatus[] = ["new", "reviewing", "applied", "interview", "offer", "rejected"];
+
+export function JobCardComponent({ job, onMoveJob }: JobCardProps) {
+  const [showActions, setShowActions] = useState(false);
+  const currentIndex = statusOrder.indexOf(job.status);
+  const nextStatus = currentIndex < statusOrder.length - 2 ? statusOrder[currentIndex + 1] : null;
+
+  return (
+    <div className="rounded-lg border bg-card p-3 shadow-sm hover:shadow-md transition-shadow group">
+      <div className="flex items-start justify-between mb-2">
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${getScoreColor(
+            job.matchScore
+          )}`}
+        >
+          <Sparkles className="h-3 w-3" />
+          {job.matchScore}%
+        </span>
+        <button
+          type="button"
+          onClick={() => setShowActions((prev) => !prev)}
+          aria-label="More actions"
+          className="opacity-70 group-hover:opacity-100 p-1 rounded hover:bg-accent transition-all"
+        >
+          <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
+        </button>
+      </div>
+
+      <h4 className="font-semibold text-sm leading-tight">{job.title}</h4>
+      <p className="text-sm text-muted-foreground mt-0.5">{job.company}</p>
+
+      <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
+        <MapPin className="h-3 w-3" />
+        {job.location}
+      </div>
+
+      <div className="flex items-center justify-between mt-3 pt-2 border-t">
+        <span className="text-xs text-muted-foreground">
+          {formatDistanceToNow(new Date(job.foundAt), { addSuffix: true })}
+        </span>
+        <div className="flex items-center gap-1">
+          {!job.hasResume ? (
+            <button
+              type="button"
+              onClick={() => toast.info(`Resume tailoring queued for ${job.company}`)}
+              className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 font-medium"
+              title="Generate tailored resume"
+            >
+              <FileText className="h-3 w-3" />
+              Resume
+            </button>
+          ) : (
+            <span className="flex items-center gap-0.5 text-xs text-emerald-600 font-medium">
+              <FileText className="h-3 w-3" />
+              <Check className="h-3 w-3" />
+            </span>
+          )}
+          <a
+            href={job.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${job.title} posting`}
+            className="p-1 rounded hover:bg-accent"
+          >
+            <ExternalLink className="h-3 w-3 text-muted-foreground" />
+          </a>
+          {nextStatus && (
+            <button
+              type="button"
+              onClick={() => onMoveJob(job.id, nextStatus)}
+              className="flex items-center gap-0.5 text-xs text-primary hover:text-primary/80 font-medium ml-1"
+              title={`Move to ${nextStatus}`}
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {showActions && (
+        <div className="mt-2 pt-2 border-t space-y-1">
+          {statusOrder
+            .filter((s) => s !== job.status)
+            .map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => {
+                  onMoveJob(job.id, status);
+                  setShowActions(false);
+                }}
+                className="block w-full text-left text-xs px-2 py-1 rounded hover:bg-accent capitalize"
+              >
+                Move to {status}
+              </button>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}

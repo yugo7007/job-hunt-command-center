@@ -1,0 +1,101 @@
+{
+  "meta": {
+    "version": "1.0",
+    "lastUpdated": "2026-11-27"
+  },
+  "personalInfo": {
+    "fullName": "Jane Doe",
+    "title": "Electrical & Computer Engineer | Communications, Systems & Cyber",
+    "phone": "+972 50 000 0000",
+    "email": "candidate@example.com",
+    "linkedin": "https://linkedin.com/in/example-profile",
+    "location": "Israel"
+  },
+  "summary": "Electrical & Computer Engineer specializing in Communication, Information & Cyber with hands-on lab, hardware validation, and Python/Bash systems automation experience.",
+  "targetRoles": [
+    "System Engineer",
+    "RF Engineer",
+    "Embedded Systems Engineer",
+    "Board Design Engineer",
+    "PCB Design Engineer"
+  ],
+  "education": [
+    {
+      "degree": "B.Sc. in Electrical & Computer Engineering",
+      "institution": "Example University",
+      "graduationYear": 2024,
+      "specialization": "VLSI, Communication, Information & Cyber",
+      "coursework": {
+        "communicationsAndSignals": [
+          "Wireless Transmission-Reception Systems Design",
+          "Signal Processing"
+        ],
+        "rfAndCircuits": [
+          "Electromagnetic Fields",
+          "Analog & Digital Electronic Circuits"
+        ],
+        "softwareAndData": [
+          "Data Structures",
+          "Parallel Processing"
+        ]
+      }
+    }
+  ],
+  "experience": [
+    {
+      "organization": "Example Tech Unit",
+      "period": "2017–2020",
+      "highlights": [
+        "Led R&D and automation projects using Python, Bash, and PowerShell.",
+        "Guided multidisciplinary system design and integration."
+      ],
+      "keywords": [
+        "technology lead",
+        "Python",
+        "Bash",
+        "system design"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "title": "Isolated Flyback Power Supply",
+      "year": 2024,
+      "context": "Graduation Project",
+      "grade": "90/100",
+      "highlights": [
+        "Designed, simulated, laid out PCB, and validated hardware prototype against spec."
+      ],
+      "keywords": [
+        "power supply",
+        "PCB layout",
+        "hardware validation"
+      ]
+    }
+  ],
+  "skills": {
+    "communicationsAndSystems": [
+      "Wireless Tx/Rx system design",
+      "Signal processing"
+    ],
+    "programmingAndTools": [
+      "Python",
+      "C#",
+      "Bash",
+      "PowerShell",
+      "SQL",
+      "MATLAB"
+    ],
+    "hardwareAndLab": [
+      "OrCAD PSpice",
+      "Cadence Allegro",
+      "Circuit design",
+      "Bench debugging & validation"
+    ]
+  },
+  "languages": [
+    { "language": "Hebrew", "proficiency": "Native" },
+    { "language": "English", "proficiency": "Professional" }
+  ],
+  "volunteering": []
+}

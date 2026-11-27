@@ -1,0 +1,27 @@
+{
+  "name": "job-hunt-command-center",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered job hunting automation system with dashboard, job scanner, resume tailor, and notifications",
+  "author": "Yuval Goldner",
+  "license": "MIT",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "type-check": "turbo type-check",
+    "clean": "turbo clean"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0",
+    "typescript": "^5.5.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "npm@11.20.0"
+}

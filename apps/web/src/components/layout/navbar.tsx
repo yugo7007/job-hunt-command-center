@@ -1,0 +1,100 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Briefcase,
+  LayoutDashboard,
+  FileText,
+  BarChart3,
+  Settings,
+  Search,
+  Bell,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const navItems = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/jobs", label: "Jobs", icon: Search },
+  { href: "/resumes", label: "Resumes", icon: FileText },
+  { href: "/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/settings", label: "Settings", icon: Settings },
+];
+
+export function Navbar() {
+  const pathname = usePathname();
+
+  return (
+    <nav className="border-b bg-card">
+      <div className="container mx-auto px-4">
+        <div className="flex h-16 items-center justify-between">
+          <Link href="/dashboard" className="flex items-center gap-2">
+            <Briefcase className="h-6 w-6 text-primary" />
+            <span className="text-lg font-bold tracking-tight">JobHunt</span>
+          </Link>
+
+          <div className="hidden md:flex items-center gap-6">
+            {navItems.slice(0, 4).map((item) => {
+              const isActive = pathname?.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "flex items-center gap-2 text-sm font-medium transition-colors hover:text-primary",
+                    isActive ? "text-foreground" : "text-muted-foreground"
+                  )}
+                >
+                  <item.icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/jobs"
+              aria-label="Notifications"
+              className="relative p-2 rounded-lg hover:bg-accent transition-colors"
+            >
+              <Bell className="h-5 w-5 text-muted-foreground" />
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500" />
+            </Link>
+            <Link
+              href="/settings"
+              aria-label="Settings"
+              className={cn(
+                "p-2 rounded-lg hover:bg-accent transition-colors",
+                pathname?.startsWith("/settings") && "bg-accent text-primary"
+              )}
+            >
+              <Settings className="h-5 w-5 text-muted-foreground" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="flex md:hidden items-center gap-4 pb-3 overflow-x-auto">
+          {navItems.map((item) => {
+            const isActive = pathname?.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-1.5 text-xs font-medium whitespace-nowrap px-2 py-1 rounded-md",
+                  isActive
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <item.icon className="h-3.5 w-3.5" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    </nav>
+  );
+}
