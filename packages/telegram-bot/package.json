@@ -7,7 +7,8 @@
   "scripts": {
     "type-check": "tsc --noEmit",
     "build": "tsc",
-    "start": "tsx src/bot.ts"
+    "start": "tsx src/bot.ts",
+    "digest": "tsx src/daily-digest.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

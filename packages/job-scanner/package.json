@@ -12,7 +12,8 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
     "ai-engine": "*",
-    "pdf-generator": "*"
+    "pdf-generator": "*",
+    "telegram-bot": "*"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",

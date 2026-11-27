@@ -11,8 +11,21 @@ import {
   Trash2,
   Power,
   AlertCircle,
+  Plug,
+  Send,
+  RefreshCw,
+  Webhook,
 } from "lucide-react";
 import { toast } from "sonner";
+
+interface IntegrationStatus {
+  supabase: boolean;
+  storage: boolean;
+  gemini: boolean;
+  telegram: boolean;
+  gmail: boolean;
+  serpapi: boolean;
+}
 import {
   addTargetCompany,
   deleteTargetCompany,
@@ -39,13 +52,17 @@ export function SettingsClient() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [integrations, setIntegrations] = useState<IntegrationStatus | null>(null);
+  const [telegramBusy, setTelegramBusy] = useState(false);
+  const [gmailSyncing, setGmailSyncing] = useState(false);
 
   const loadSettings = useCallback(async () => {
     setError(null);
     try {
-      const [cfg, compList] = await Promise.all([
+      const [cfg, compList, intRes] = await Promise.all([
         fetchSearchConfig(),
         fetchTargetCompanies(),
+        fetch("/api/integrations/status").then((r) => (r.ok ? r.json() : null)),
       ]);
       if (cfg) {
         setConfig(cfg);
@@ -54,6 +71,7 @@ export function SettingsClient() {
         setSeniority(cfg.seniority || "junior");
       }
       setCompanies(compList);
+      if (intRes) setIntegrations(intRes as IntegrationStatus);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load settings.");
     } finally {
@@ -387,6 +405,117 @@ export function SettingsClient() {
                   </div>
                 ))
               )}
+            </div>
+          </div>
+
+          {/* Connected Integrations */}
+          <div className="rounded-xl border bg-card p-6 space-y-4">
+            <div className="flex items-center gap-2 font-semibold">
+              <Plug className="h-4 w-4 text-primary" />
+              Connected Integrations
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                { label: "Supabase DB", ready: integrations?.supabase },
+                { label: "Private Resume Storage", ready: integrations?.storage },
+                { label: "Gemini AI", ready: integrations?.gemini },
+                { label: "Telegram Bot", ready: integrations?.telegram },
+                { label: "Gmail OAuth", ready: integrations?.gmail },
+                { label: "SerpAPI (Optional)", ready: integrations?.serpapi },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between rounded-lg border px-3 py-2.5 text-sm"
+                >
+                  <span className="font-medium">{item.label}</span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      item.ready
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {item.ready ? "Connected" : "Not configured"}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t">
+              <button
+                type="button"
+                disabled={telegramBusy}
+                onClick={async () => {
+                  setTelegramBusy(true);
+                  try {
+                    const res = await fetch("/api/telegram/setup", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "webhook" }),
+                    });
+                    const data = (await res.json()) as { webhookUrl?: string; error?: string };
+                    if (!res.ok) throw new Error(data.error || "Webhook registration failed.");
+                    toast.success(`Telegram webhook registered: ${data.webhookUrl}`);
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Webhook setup failed.");
+                  } finally {
+                    setTelegramBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-50"
+              >
+                <Webhook className="h-3.5 w-3.5" />
+                Register Telegram Webhook
+              </button>
+
+              <button
+                type="button"
+                disabled={telegramBusy}
+                onClick={async () => {
+                  setTelegramBusy(true);
+                  try {
+                    const res = await fetch("/api/telegram/setup", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "test" }),
+                    });
+                    const data = (await res.json()) as { error?: string };
+                    if (!res.ok) throw new Error(data.error || "Test failed.");
+                    toast.success("Test alert sent to Telegram!");
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Test alert failed.");
+                  } finally {
+                    setTelegramBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" />
+                Send Test Telegram Alert
+              </button>
+
+              <button
+                type="button"
+                disabled={gmailSyncing}
+                onClick={async () => {
+                  setGmailSyncing(true);
+                  try {
+                    const res = await fetch("/api/gmail/sync", { method: "POST" });
+                    const data = (await res.json()) as { syncedCount?: number; error?: string };
+                    if (!res.ok) throw new Error(data.error || "Gmail sync failed.");
+                    toast.success(`Gmail synced (${data.syncedCount ?? 0} new reply/replies)`);
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Gmail sync failed.");
+                  } finally {
+                    setGmailSyncing(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${gmailSyncing ? "animate-spin" : ""}`} />
+                Sync Gmail Inbox Now
+              </button>
             </div>
           </div>
         </>

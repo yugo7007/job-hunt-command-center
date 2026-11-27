@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { deleteJob, updateJobDetails } from "@/lib/api/jobs";
 import { generateResumeForJob } from "@/lib/api/resumes";
+import { EmailComposer } from "@/components/jobs/email-composer";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { JOB_STATUS_OPTIONS, type JobStatus, type JobWithDetails } from "@/lib/types";
 
@@ -425,6 +426,8 @@ export function JobDetailDrawer({
               className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
+
+          <EmailComposer job={job} />
 
           <div className="flex items-center justify-between pt-3 border-t">
             <button

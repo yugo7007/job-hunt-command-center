@@ -3,6 +3,7 @@ import path from "path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { JobMatcher, ResumeTailor, type MatchResult } from "ai-engine";
 import { PDFGenerator, mergeTailoredResume } from "pdf-generator";
+import { TelegramNotifier } from "telegram-bot";
 import { JobScanner } from "./scanner";
 import { generateJobHash } from "./deduplicator";
 import type { JobResult, ScanConfig } from "./types";
@@ -163,7 +164,14 @@ async function main() {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const geminiApiKey = process.env.GEMINI_API_KEY;
   const serpApiKey = process.env.SERPAPI_KEY;
+  const telegramBotToken = process.env.TELEGRAM_BOT_TOKEN;
+  const telegramChatId = process.env.TELEGRAM_CHAT_ID;
   const maxJobsPerRun = Number(process.env.MAX_JOBS_PER_RUN || 15);
+
+  const notifier =
+    telegramBotToken && telegramChatId
+      ? new TelegramNotifier(telegramBotToken, telegramChatId)
+      : null;
 
   const supabase =
     supabaseUrl && serviceRoleKey ? createClient(supabaseUrl, serviceRoleKey) : null;
@@ -228,6 +236,9 @@ async function main() {
   const matcher = geminiApiKey ? new JobMatcher(geminiApiKey) : null;
   const tailor = geminiApiKey && isFullResume ? new ResumeTailor(geminiApiKey) : null;
   const pdfGenerator = new PDFGenerator();
+  const targetCompanyNames = new Set(
+    (targetCompanies || []).map((c) => c.name.toLowerCase().trim())
+  );
 
   const savedSummary: { score: number; title: string; company: string; source: string }[] = [];
 
@@ -309,6 +320,32 @@ async function main() {
           console.log(`[Resume] Auto-tailored PDF saved for "${job.title}" (${match.score}%)`);
         } catch (tailorErr) {
           console.warn(`[Resume] Auto-tailor failed for "${job.title}":`, tailorErr);
+        }
+      }
+
+      // Send instant Telegram alert for hot matches (>=85%) or watched target companies
+      if (notifier) {
+        try {
+          if (match.score >= 85) {
+            await notifier.sendHotMatch({
+              jobId: insertedJob.id,
+              title: job.title,
+              company: job.company,
+              location: job.location,
+              matchScore: match.score,
+              sourceUrl: job.sourceUrl,
+            });
+          } else if (targetCompanyNames.has(job.company.toLowerCase().trim())) {
+            await notifier.sendTargetCompanyAlert({
+              jobId: insertedJob.id,
+              title: job.title,
+              company: job.company,
+              location: job.location,
+              sourceUrl: job.sourceUrl,
+            });
+          }
+        } catch (notifyErr) {
+          console.warn(`[Telegram] Alert failed for "${job.title}":`, notifyErr);
         }
       }
     }
