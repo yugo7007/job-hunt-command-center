@@ -1,5 +1,11 @@
 import type { JobSource, JobResult, ScanConfig } from "../types";
-import { isRelevantEngineeringRole, matchesLocation, stripHtml } from "../utils";
+import {
+  isOverSeniorRole,
+  isRelevantEngineeringRole,
+  isStaffingAgency,
+  matchesLocation,
+  stripHtml,
+} from "../utils";
 
 export interface CompanyConfig {
   name: string;
@@ -17,6 +23,18 @@ const KNOWN_BOARD_ALIASES: { match: RegExp; boardUrl: string }[] = [
   {
     match: /solaredge\.com/i,
     boardUrl: "https://www.comeet.com/jobs/SolarEdge/71.00A",
+  },
+  {
+    match: /drivenets\.com/i,
+    boardUrl: "https://www.comeet.com/jobs/drivenets/72.006",
+  },
+  {
+    match: /uveye\.com/i,
+    boardUrl: "https://www.comeet.com/jobs/uveye/92.00F",
+  },
+  {
+    match: /mobileye\.com/i,
+    boardUrl: "https://jobs.eu.lever.co/mobileye",
   },
 ];
 
@@ -72,6 +90,41 @@ function resolveBoardUrl(careerUrl: string): string {
     if (alias.match.test(careerUrl)) return alias.boardUrl;
   }
   return careerUrl;
+}
+
+/**
+ * Fetches a generic company careers URL and looks for embedded Comeet / Lever / Greenhouse / Ashby board URLs.
+ */
+export async function discoverBoardUrlFromCareerPage(
+  careerUrl: string
+): Promise<string | null> {
+  const aliased = resolveBoardUrl(careerUrl);
+  if (aliased !== careerUrl) return aliased;
+
+  try {
+    const res = await fetch(careerUrl, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; JobHuntScanner/1.0)" },
+      redirect: "follow",
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+
+    const patterns = [
+      /https?:\/\/(?:www\.)?comeet\.com\/jobs\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+/i,
+      /https?:\/\/jobs\.(?:eu\.)?lever\.co\/[A-Za-z0-9_.-]+/i,
+      /https?:\/\/(?:job-)?boards(?:\.eu)?\.greenhouse\.io\/[A-Za-z0-9_.-]+/i,
+      /https?:\/\/jobs\.ashbyhq\.com\/[A-Za-z0-9_.-]+/i,
+    ];
+
+    for (const re of patterns) {
+      const m = html.match(re);
+      if (m) return m[0];
+    }
+  } catch {
+    // Ignore unreachable custom pages
+  }
+
+  return null;
 }
 
 function formatComeetLocation(loc?: ComeetPosition["location"]): string {
@@ -154,11 +207,14 @@ async function fetchComeetJobs(
   }
 
   const positions = JSON.parse(match[1]) as ComeetPosition[];
+  const seniority = config.seniority || "junior";
   const filtered = positions.filter((p) => {
     const locStr = formatComeetLocation(p.location);
     return (
+      !isStaffingAgency(p.company_name || company.name) &&
       matchesLocation(locStr, config.locations) &&
-      isRelevantEngineeringRole(p.name, config.keywords)
+      isRelevantEngineeringRole(p.name, config.keywords) &&
+      !isOverSeniorRole(p.name, seniority)
     );
   });
 
@@ -210,17 +266,22 @@ async function fetchComeetJobs(
 async function fetchGreenhouseJobs(
   company: CompanyConfig,
   slug: string,
-  config: ScanConfig
+  config: ScanConfig,
+  isEu = false
 ): Promise<JobResult[]> {
-  const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=true`);
+  const apiHost = isEu ? "boards-api.eu.greenhouse.io" : "boards-api.greenhouse.io";
+  const res = await fetch(`https://${apiHost}/v1/boards/${slug}/jobs?content=true`);
   if (!res.ok) throw new Error(`HTTP ${res.status} from Greenhouse (${slug})`);
 
+  const seniority = config.seniority || "junior";
   const data = (await res.json()) as GreenhouseResponse;
   return (data.jobs || [])
     .filter(
       (j) =>
+        !isStaffingAgency(company.name, j.content || "") &&
         matchesLocation(j.location?.name || "", config.locations) &&
-        isRelevantEngineeringRole(j.title, config.keywords)
+        isRelevantEngineeringRole(j.title, config.keywords) &&
+        !isOverSeniorRole(j.title, seniority)
     )
     .map((j) => ({
       title: j.title,
@@ -237,17 +298,22 @@ async function fetchGreenhouseJobs(
 async function fetchLeverJobs(
   company: CompanyConfig,
   slug: string,
-  config: ScanConfig
+  config: ScanConfig,
+  isEu = false
 ): Promise<JobResult[]> {
-  const res = await fetch(`https://api.lever.co/v0/postings/${slug}?mode=json`);
+  const apiHost = isEu ? "api.eu.lever.co" : "api.lever.co";
+  const res = await fetch(`https://${apiHost}/v0/postings/${slug}?mode=json`);
   if (!res.ok) throw new Error(`HTTP ${res.status} from Lever (${slug})`);
 
+  const seniority = config.seniority || "junior";
   const postings = (await res.json()) as LeverPosting[];
   return postings
     .filter(
       (p) =>
+        !isStaffingAgency(company.name, p.descriptionPlain || p.description || "") &&
         matchesLocation(p.categories?.location || "", config.locations) &&
-        isRelevantEngineeringRole(p.text, config.keywords)
+        isRelevantEngineeringRole(p.text, config.keywords) &&
+        !isOverSeniorRole(p.text, seniority)
     )
     .map((p) => ({
       title: p.text,
@@ -269,12 +335,15 @@ async function fetchAshbyJobs(
   const res = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${slug}`);
   if (!res.ok) throw new Error(`HTTP ${res.status} from Ashby (${slug})`);
 
+  const seniority = config.seniority || "junior";
   const data = (await res.json()) as AshbyResponse;
   return (data.jobs || [])
     .filter(
       (j) =>
+        !isStaffingAgency(company.name, j.descriptionPlain || j.descriptionHtml || "") &&
         matchesLocation(j.location || "", config.locations) &&
-        isRelevantEngineeringRole(j.title, config.keywords)
+        isRelevantEngineeringRole(j.title, config.keywords) &&
+        !isOverSeniorRole(j.title, seniority)
     )
     .map((j) => ({
       title: j.title,
@@ -289,7 +358,7 @@ async function fetchAshbyJobs(
 }
 
 /**
- * Direct watcher for configured target company career pages (Comeet, Greenhouse, Lever, Ashby)
+ * Direct watcher for configured target company career pages (Comeet, Greenhouse US/EU, Lever US/EU, Ashby)
  */
 export class CompanyPageSource implements JobSource {
   name = "Company Pages";
@@ -299,37 +368,57 @@ export class CompanyPageSource implements JobSource {
     this.companies = companies.length > 0 ? companies : DEFAULT_TARGET_COMPANIES;
   }
 
+  private async fetchFromBoardUrl(
+    company: CompanyConfig,
+    boardUrl: string,
+    config: ScanConfig
+  ): Promise<JobResult[] | null> {
+    if (/comeet\.com\/jobs\//i.test(boardUrl)) {
+      return fetchComeetJobs(company, boardUrl, config);
+    }
+
+    const ghMatch = boardUrl.match(/(?:job-)?boards(\.eu)?\.greenhouse\.io\/([^/?#]+)/i);
+    if (ghMatch) {
+      return fetchGreenhouseJobs(company, ghMatch[2], config, Boolean(ghMatch[1]));
+    }
+
+    const leverMatch = boardUrl.match(/jobs(\.eu)?\.lever\.co\/([^/?#]+)/i);
+    if (leverMatch) {
+      return fetchLeverJobs(company, leverMatch[2], config, Boolean(leverMatch[1]));
+    }
+
+    const ashbyMatch = boardUrl.match(/jobs\.ashbyhq\.com\/([^/?#]+)/i);
+    if (ashbyMatch) {
+      return fetchAshbyJobs(company, ashbyMatch[1], config);
+    }
+
+    return null;
+  }
+
   async search(config: ScanConfig): Promise<JobResult[]> {
     const results: JobResult[] = [];
 
     for (const company of this.companies) {
-      if (!company.careerUrl) continue;
+      if (!company.careerUrl || isStaffingAgency(company.name)) continue;
       const resolvedUrl = resolveBoardUrl(company.careerUrl);
 
       try {
         console.log(`[CompanyPages] Checking ${company.name} (${resolvedUrl})`);
 
-        if (/comeet\.com\/jobs\//i.test(resolvedUrl)) {
-          results.push(...(await fetchComeetJobs(company, resolvedUrl, config)));
+        const directJobs = await this.fetchFromBoardUrl(company, resolvedUrl, config);
+        if (directJobs) {
+          results.push(...directJobs);
           continue;
         }
 
-        const ghMatch = resolvedUrl.match(/greenhouse\.io\/([^/?#]+)/i);
-        if (ghMatch) {
-          results.push(...(await fetchGreenhouseJobs(company, ghMatch[1], config)));
-          continue;
-        }
-
-        const leverMatch = resolvedUrl.match(/jobs\.lever\.co\/([^/?#]+)/i);
-        if (leverMatch) {
-          results.push(...(await fetchLeverJobs(company, leverMatch[1], config)));
-          continue;
-        }
-
-        const ashbyMatch = resolvedUrl.match(/jobs\.ashbyhq\.com\/([^/?#]+)/i);
-        if (ashbyMatch) {
-          results.push(...(await fetchAshbyJobs(company, ashbyMatch[1], config)));
-          continue;
+        const discoveredUrl = await discoverBoardUrlFromCareerPage(resolvedUrl);
+        if (discoveredUrl) {
+          console.log(`[CompanyPages] Discovered ATS board for ${company.name}: ${discoveredUrl}`);
+          const discoveredJobs = await this.fetchFromBoardUrl(company, discoveredUrl, config);
+          if (discoveredJobs) {
+            results.push(...discoveredJobs);
+            continue;
+          }
         }
 
         console.log(

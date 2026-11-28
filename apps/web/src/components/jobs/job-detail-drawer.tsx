@@ -136,7 +136,7 @@ export function JobDetailDrawer({
     setDeleting(true);
     try {
       await deleteJob(job.id);
-      toast.success(`Deleted ${job.title}`);
+      toast.success(`Dismissed ${job.title} — won't reappear in scans`);
       onDeleted(job.id);
       onClose();
     } catch (err) {

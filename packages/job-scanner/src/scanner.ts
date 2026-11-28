@@ -14,6 +14,11 @@ export interface JobScannerOptions {
   targetCompanies?: CompanyConfig[];
   rssFeedUrls?: string[];
   gmail?: LinkedInAlertsOptions;
+  /**
+   * LinkedIn alert emails lack full job descriptions; disabled by default so alerts
+   * are used for company discovery rather than thin job stubs.
+   */
+  includeLinkedInAlertStubs?: boolean;
 }
 
 export class JobScanner {
@@ -24,7 +29,7 @@ export class JobScanner {
     this.sources.push(new GoogleJobsSource());
     this.sources.push(new RSSFeedSource(options.rssFeedUrls));
 
-    if (options.gmail) {
+    if (options.gmail && options.includeLinkedInAlertStubs) {
       this.sources.push(new LinkedInEmailAlertsSource(options.gmail));
     }
 
@@ -34,7 +39,11 @@ export class JobScanner {
     }
   }
 
-  async scan(config: ScanConfig, existingHashes: Set<string> = new Set()): Promise<JobResult[]> {
+  async scan(
+    config: ScanConfig,
+    existingHashes: Set<string> = new Set(),
+    existingUrls: Set<string> = new Set()
+  ): Promise<JobResult[]> {
     console.log(`\nStarting job scan at ${new Date().toISOString()}`);
     console.log(`Keywords: ${config.keywords.join(", ")}`);
     console.log(`Locations: ${config.locations.join(", ")}`);
@@ -58,7 +67,7 @@ export class JobScanner {
       }
     }
 
-    const uniqueJobs = deduplicateJobs(allJobs, existingHashes);
+    const uniqueJobs = deduplicateJobs(allJobs, existingHashes, existingUrls);
     console.log(`\nTotal: ${allJobs.length} found, ${uniqueJobs.length} new unique jobs\n`);
 
     return uniqueJobs;

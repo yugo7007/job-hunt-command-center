@@ -1,6 +1,11 @@
 import { GmailClient, LinkedInAlertsReader } from "gmail-client";
 import type { JobResult, JobSource, ScanConfig } from "../types";
-import { isOverSeniorRole, isRelevantEngineeringRole, matchesLocation } from "../utils";
+import {
+  isOverSeniorRole,
+  isRelevantEngineeringRole,
+  isStaffingAgency,
+  matchesLocation,
+} from "../utils";
 
 export interface LinkedInAlertsOptions {
   clientId: string;
@@ -41,6 +46,7 @@ export class LinkedInEmailAlertsSource implements JobSource {
     const results: JobResult[] = [];
 
     for (const job of alertJobs) {
+      if (isStaffingAgency(job.company, job.highlights.join(" "))) continue;
       const locationForMatch = job.location || job.alertContext || "";
       if (!matchesLocation(locationForMatch, config.locations)) continue;
       if (!isRelevantEngineeringRole(job.title, config.keywords)) continue;

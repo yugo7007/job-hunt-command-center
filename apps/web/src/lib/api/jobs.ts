@@ -367,8 +367,15 @@ export async function deleteJob(jobId: string): Promise<void> {
   }
 
   const supabase = createClient();
-  const { error } = await supabase.from("jobs").delete().eq("id", jobId);
-  if (error) {
-    throw new Error(error.message);
+  // Soft-delete as 'dismissed' so job_hash and source_url stay blocked in future scans
+  const { error: jobError } = await supabase
+    .from("jobs")
+    .update({ status: "dismissed" })
+    .eq("id", jobId);
+  if (jobError) {
+    throw new Error(jobError.message);
   }
+
+  // Remove linked application row (if any) so analytics counts don't include dismissed jobs
+  await supabase.from("applications").delete().eq("job_id", jobId);
 }

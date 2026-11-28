@@ -4,4 +4,12 @@ export {
   LinkedInEmailAlertsSource,
   type LinkedInAlertsOptions,
 } from "./sources/linkedin-alerts";
+export { discoverBoardUrlFromCareerPage } from "./sources/company-pages";
+export {
+  isStaffingAgency,
+  isChipDesignRole,
+  isOverSeniorRole,
+  isRelevantEngineeringRole,
+  matchesLocation,
+} from "./utils";
 export type { JobResult, ScanConfig, JobSource } from "./types";

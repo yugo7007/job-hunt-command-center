@@ -73,16 +73,18 @@ export async function POST() {
 
     const { supabase } = createAdminSupabaseClient();
 
-    const [{ data: cfgRow }, { data: existingRows }, baseResume] = await Promise.all([
-      supabase
-        .from("search_configs")
-        .select("keywords, locations, seniority")
-        .eq("active", true)
-        .limit(1)
-        .maybeSingle(),
-      supabase.from("jobs").select("job_hash, source_url"),
-      loadBaseResume(supabase),
-    ]);
+    const [{ data: cfgRow }, { data: existingRows }, { data: trackedCompanies }, baseResume] =
+      await Promise.all([
+        supabase
+          .from("search_configs")
+          .select("keywords, locations, seniority")
+          .eq("active", true)
+          .limit(1)
+          .maybeSingle(),
+        supabase.from("jobs").select("job_hash, source_url"),
+        supabase.from("target_companies").select("name").eq("active", true),
+        loadBaseResume(supabase),
+      ]);
 
     const scanConfig: ScanConfig = {
       keywords: cfgRow?.keywords?.length ? cfgRow.keywords : DEFAULT_SCAN_CONFIG.keywords,
@@ -94,8 +96,11 @@ export async function POST() {
     const existingUrls = new Set<string>();
     for (const row of existingRows || []) {
       if (row.job_hash) existingHashes.add(row.job_hash);
-      if (row.source_url) existingUrls.add(row.source_url.trim());
+      if (row.source_url) existingUrls.add(row.source_url.trim().toLowerCase());
     }
+    const trackedNames = new Set(
+      (trackedCompanies || []).map((c) => c.name.toLowerCase().trim())
+    );
 
     const source = new LinkedInEmailAlertsSource({
       clientId,
@@ -109,8 +114,9 @@ export async function POST() {
 
     const freshJobs: JobResult[] = [];
     for (const job of alertJobs) {
+      if (trackedNames.has(job.company.toLowerCase().trim())) continue;
       const hash = generateJobHash(job);
-      const url = job.sourceUrl.trim();
+      const url = job.sourceUrl.trim().toLowerCase();
       if (existingHashes.has(hash) || (url && existingUrls.has(url))) {
         continue;
       }

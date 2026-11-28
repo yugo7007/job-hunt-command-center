@@ -28,6 +28,14 @@ interface IntegrationStatus {
   linkedinAlerts: boolean;
   serpapi: boolean;
 }
+
+interface DiscoveredCompany {
+  name: string;
+  roles: string[];
+  locations: string[];
+  suggestedCareerUrl: string | null;
+  atsType: string | null;
+}
 import {
   addTargetCompany,
   deleteTargetCompany,
@@ -57,7 +65,9 @@ export function SettingsClient() {
   const [integrations, setIntegrations] = useState<IntegrationStatus | null>(null);
   const [telegramBusy, setTelegramBusy] = useState(false);
   const [gmailSyncing, setGmailSyncing] = useState(false);
-  const [linkedinSyncing, setLinkedinSyncing] = useState(false);
+  const [discoveringCompanies, setDiscoveringCompanies] = useState(false);
+  const [discoveredCompanies, setDiscoveredCompanies] = useState<DiscoveredCompany[]>([]);
+  const [discoveredUrls, setDiscoveredUrls] = useState<Record<string, string>>({});
 
   const loadSettings = useCallback(async () => {
     setError(null);
@@ -166,6 +176,46 @@ export function SettingsClient() {
     } catch (err) {
       setCompanies(prev);
       toast.error(err instanceof Error ? err.message : "Failed to delete company.");
+    }
+  };
+
+  const handleDiscoverCompanies = async () => {
+    setDiscoveringCompanies(true);
+    try {
+      const res = await fetch("/api/linkedin/discover", { method: "POST" });
+      const data = (await res.json()) as {
+        companies?: DiscoveredCompany[];
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error || "Failed to discover companies.");
+      const found = data.companies || [];
+      setDiscoveredCompanies(found);
+      const urlMap: Record<string, string> = {};
+      for (const c of found) {
+        if (c.suggestedCareerUrl) urlMap[c.name] = c.suggestedCareerUrl;
+      }
+      setDiscoveredUrls(urlMap);
+      if (found.length === 0) {
+        toast.info("No untracked non-agency companies found in recent LinkedIn alerts.");
+      } else {
+        toast.success(`Found ${found.length} untracked company/companies in LinkedIn alerts`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Discovery failed.");
+    } finally {
+      setDiscoveringCompanies(false);
+    }
+  };
+
+  const handleTrackDiscoveredCompany = async (candidate: DiscoveredCompany) => {
+    const url = (discoveredUrls[candidate.name] || "").trim();
+    try {
+      const created = await addTargetCompany(candidate.name, url);
+      setCompanies((prev) => [...prev, created]);
+      setDiscoveredCompanies((prev) => prev.filter((c) => c.name !== candidate.name));
+      toast.success(`Now tracking ${created.name} directly`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to add company.");
     }
   };
 
@@ -329,10 +379,78 @@ export function SettingsClient() {
 
           {/* Target Companies Watchlist */}
           <div className="rounded-xl border border-border/80 bg-card p-6 space-y-4">
-            <div className="flex items-center gap-2 font-semibold">
-              <Building2 className="h-4 w-4 text-blue-400" />
-              Target Companies Watchlist
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold">
+                <Building2 className="h-4 w-4 text-blue-400" />
+                Target Companies Watchlist
+              </div>
+              <button
+                type="button"
+                disabled={discoveringCompanies}
+                onClick={handleDiscoverCompanies}
+                className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-50"
+              >
+                <Linkedin
+                  className={`h-3.5 w-3.5 text-blue-400 ${
+                    discoveringCompanies ? "animate-pulse" : ""
+                  }`}
+                />
+                {discoveringCompanies
+                  ? "Scanning Alerts..."
+                  : "Discover Companies from LinkedIn Alerts"}
+              </button>
             </div>
+
+            {discoveredCompanies.length > 0 && (
+              <div className="rounded-lg border border-blue-500/25 bg-blue-500/5 p-3.5 space-y-2.5">
+                <p className="text-xs font-semibold text-blue-400">
+                  Suggested Companies from Recent LinkedIn Alerts (agencies &amp; chip roles filtered out)
+                </p>
+                <div className="space-y-2">
+                  {discoveredCompanies.map((cand) => (
+                    <div
+                      key={cand.name}
+                      className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-md border border-border/80 bg-card p-2.5 text-xs"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-sm">{cand.name}</span>
+                          {cand.atsType && (
+                            <span className="rounded-full bg-emerald-500/15 text-emerald-300 px-2 py-0.5 text-[10px] font-medium">
+                              {cand.atsType} detected
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-muted-foreground truncate">
+                          {cand.roles.slice(0, 2).join(", ")}
+                          {cand.locations.length > 0 ? ` · ${cand.locations[0]}` : ""}
+                        </p>
+                      </div>
+                      <input
+                        type="url"
+                        value={discoveredUrls[cand.name] || ""}
+                        onChange={(e) =>
+                          setDiscoveredUrls((prev) => ({
+                            ...prev,
+                            [cand.name]: e.target.value,
+                          }))
+                        }
+                        placeholder="Comeet / Lever / Greenhouse / Ashby URL..."
+                        className="sm:w-72 rounded-md border border-input bg-surface text-foreground px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleTrackDiscoveredCompany(cand)}
+                        className="inline-flex items-center justify-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Track
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <form onSubmit={handleAddCompany} className="grid gap-3 sm:grid-cols-[1fr_1.5fr_auto]">
               <input
@@ -523,32 +641,12 @@ export function SettingsClient() {
 
               <button
                 type="button"
-                disabled={linkedinSyncing}
-                onClick={async () => {
-                  setLinkedinSyncing(true);
-                  try {
-                    const res = await fetch("/api/linkedin/sync", { method: "POST" });
-                    const data = (await res.json()) as {
-                      insertedCount?: number;
-                      foundCount?: number;
-                      error?: string;
-                    };
-                    if (!res.ok) throw new Error(data.error || "LinkedIn alerts sync failed.");
-                    toast.success(
-                      `LinkedIn alerts synced: ${data.insertedCount ?? 0} new job(s) imported (${data.foundCount ?? 0} matched)`
-                    );
-                  } catch (err) {
-                    toast.error(
-                      err instanceof Error ? err.message : "LinkedIn alerts sync failed."
-                    );
-                  } finally {
-                    setLinkedinSyncing(false);
-                  }
-                }}
+                disabled={discoveringCompanies}
+                onClick={handleDiscoverCompanies}
                 className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-50"
               >
-                <Linkedin className={`h-3.5 w-3.5 text-blue-400 ${linkedinSyncing ? "animate-pulse" : ""}`} />
-                {linkedinSyncing ? "Syncing LinkedIn Alerts..." : "Sync LinkedIn Alerts Now"}
+                <Linkedin className={`h-3.5 w-3.5 text-blue-400 ${discoveringCompanies ? "animate-pulse" : ""}`} />
+                {discoveringCompanies ? "Discovering Companies..." : "Discover Companies from LinkedIn"}
               </button>
             </div>
           </div>

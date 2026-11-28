@@ -10,21 +10,26 @@ export function generateJobHash(job: JobResult): string {
 }
 
 /**
- * Deduplicates jobs against existing database entries
+ * Deduplicates jobs against existing database entries (by hash or canonical URL, including dismissed jobs).
  */
 export function deduplicateJobs(
   newJobs: JobResult[],
-  existingHashes: Set<string>
+  existingHashes: Set<string>,
+  existingUrls: Set<string> = new Set()
 ): JobResult[] {
-  const seen = new Set<string>();
+  const seenHashes = new Set<string>();
+  const seenUrls = new Set<string>();
   const unique: JobResult[] = [];
 
   for (const job of newJobs) {
     const hash = generateJobHash(job);
-    if (!existingHashes.has(hash) && !seen.has(hash)) {
-      seen.add(hash);
-      unique.push(job);
-    }
+    const url = (job.sourceUrl || "").trim().toLowerCase();
+    if (existingHashes.has(hash) || seenHashes.has(hash)) continue;
+    if (url && (existingUrls.has(url) || seenUrls.has(url))) continue;
+
+    seenHashes.add(hash);
+    if (url) seenUrls.add(url);
+    unique.push(job);
   }
 
   return unique;

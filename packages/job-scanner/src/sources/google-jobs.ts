@@ -1,5 +1,11 @@
 import type { JobSource, JobResult, ScanConfig } from "../types";
-import { isRelevantEngineeringRole, matchesLocation, stripHtml } from "../utils";
+import {
+  isOverSeniorRole,
+  isRelevantEngineeringRole,
+  isStaffingAgency,
+  matchesLocation,
+  stripHtml,
+} from "../utils";
 
 interface JobicyJob {
   id: number;
@@ -50,8 +56,10 @@ export class GoogleJobsSource implements JobSource {
         for (const job of data.jobs || []) {
           const geo = job.jobGeo || "";
           if (
+            isStaffingAgency(job.companyName, job.jobDescription) ||
             !matchesLocation(geo, config.locations) ||
-            !isRelevantEngineeringRole(job.jobTitle, config.keywords)
+            !isRelevantEngineeringRole(job.jobTitle, config.keywords) ||
+            isOverSeniorRole(job.jobTitle, config.seniority || "junior")
           ) {
             continue;
           }
@@ -89,8 +97,10 @@ export class GoogleJobsSource implements JobSource {
         for (const job of data.jobs || []) {
           const geo = job.candidate_required_location || "";
           if (
+            isStaffingAgency(job.company_name, job.description) ||
             !matchesLocation(geo, config.locations) ||
-            !isRelevantEngineeringRole(job.title, config.keywords)
+            !isRelevantEngineeringRole(job.title, config.keywords) ||
+            isOverSeniorRole(job.title, config.seniority || "junior")
           ) {
             continue;
           }

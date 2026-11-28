@@ -34,7 +34,6 @@ const CORE_ENGINEERING_PATTERNS = [
   /\bvalidation\b/i,
   /\bintegration\b/i,
   /\bpractical\s*engineer/i,
-  /\bchip\s*design/i,
   /\bmixed[- ]signal/i,
   /\bpower\s*electronics/i,
   /\bc#\b/i,
@@ -43,6 +42,75 @@ const CORE_ENGINEERING_PATTERNS = [
   /\bnetwork\s*(&|and)?\s*information\s*security/i,
   /\belectrical/i,
   /\belectronics/i,
+];
+
+const EXCLUDED_CHIP_DESIGN_PATTERNS = [
+  /\bchip\s*design/i,
+  /\bchip\s*architect/i,
+  /\b(analog|digital|rf)\s*chip\b/i,
+  /\bsoc\b/i,
+  /\basic\b/i,
+  /\bvlsi\b/i,
+  /\brtl\b/i,
+  /\bsilicon\b/i,
+  /\bic\s*(design|layout|practical|verification|engineer|architect|mask)\b/i,
+  /\b(analog|custom|vlsi|ic)\s*layout\b/i,
+  /\b(design|pre[- ]?silicon|post[- ]?silicon|formal|uvm)\s*verification\b/i,
+  /\bphysical\s*design\b/i,
+  /\bmask\s*design/i,
+  /\bdft\b/i,
+  /\bplace\s*(&|and)\s*route\b/i,
+  /\bsta\s*engineer\b/i,
+];
+
+const STAFFING_AGENCY_NAMES = [
+  "gotfriends",
+  "got friends",
+  "ethosia",
+  "maof",
+  "מעוף",
+  "seev",
+  "see.v",
+  "see v",
+  "nisha",
+  "נישה",
+  "dialog",
+  "דיאלוג",
+  "cps jobs",
+  "jobinfo",
+  "sqlink",
+  "experis",
+  "manpower",
+  "randstad",
+  "hever",
+  "חבר",
+  "danel",
+  "דנאל",
+  "ors",
+  "log-on",
+  "logon",
+  "prologic",
+  "netos",
+  "alljobs",
+  "drushim",
+  "jobmaster",
+  "adam milo",
+  "woo.io",
+  "talenting",
+  "headhunt",
+  "techit",
+  "svcollege",
+  "matrix",
+];
+
+const STAFFING_DESCRIPTION_PATTERNS = [
+  /\b(recruitment|recruiting|staffing|placement|headhunting)\s+(agency|firm|company)\b/i,
+  /\bour client is (looking|hiring|seeking)\b/i,
+  /\bfor one of our clients\b/i,
+  /\bon behalf of (our|a) client\b/i,
+  /חברת השמה/,
+  /כוח אדם/,
+  /עבור לקוח שלנו/,
 ];
 
 const OVER_SENIOR_TITLE_PATTERNS = [
@@ -149,12 +217,47 @@ export function matchesLocation(
   return false;
 }
 
+export function isChipDesignRole(title: string): boolean {
+  const lower = title.toLowerCase().trim();
+  if (!lower) return false;
+  return EXCLUDED_CHIP_DESIGN_PATTERNS.some((pattern) => pattern.test(lower));
+}
+
+export function isStaffingAgency(company: string, description = ""): boolean {
+  const compLower = company.toLowerCase().trim();
+  if (!compLower) return false;
+
+  if (
+    STAFFING_AGENCY_NAMES.some(
+      (agency) => compLower === agency || compLower.includes(agency)
+    )
+  ) {
+    return true;
+  }
+
+  if (
+    /\b(staffing|recruiting|recruitment|headhunt|talent acquisition|placement|hr solutions)\b/i.test(
+      compLower
+    )
+  ) {
+    return true;
+  }
+
+  if (description) {
+    return STAFFING_DESCRIPTION_PATTERNS.some((pattern) => pattern.test(description));
+  }
+
+  return false;
+}
+
 export function isRelevantEngineeringRole(
   title: string,
   keywords: string[]
 ): boolean {
   const lower = title.toLowerCase().trim();
   if (!lower) return false;
+
+  if (isChipDesignRole(lower)) return false;
 
   for (const excluded of NON_ENGINEERING_TITLE_PATTERNS) {
     if (excluded.test(lower)) return false;

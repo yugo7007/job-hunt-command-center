@@ -182,6 +182,7 @@ async function main() {
   let scanConfig: ScanConfig = DEFAULT_CONFIG;
   let targetCompanies: { name: string; careerUrl: string }[] | undefined;
   const existingHashes = new Set<string>();
+  const existingUrls = new Set<string>();
 
   if (supabase) {
     const [{ data: cfgRow }, { data: companyRows }, { data: hashRows }] = await Promise.all([
@@ -195,7 +196,7 @@ async function main() {
         .from("target_companies")
         .select("name, career_page_url")
         .eq("active", true),
-      supabase.from("jobs").select("job_hash"),
+      supabase.from("jobs").select("job_hash, source_url"),
     ]);
 
     if (cfgRow) {
@@ -214,8 +215,11 @@ async function main() {
 
     for (const row of hashRows || []) {
       if (row.job_hash) existingHashes.add(row.job_hash);
+      if (row.source_url) existingUrls.add(row.source_url.trim().toLowerCase());
     }
-    console.log(`Loaded ${existingHashes.size} existing job hash(es) from Supabase`);
+    console.log(
+      `Loaded ${existingHashes.size} existing/dismissed hash(es) and ${existingUrls.size} URL(s) from Supabase`
+    );
   } else {
     console.log("Supabase credentials not set; running scanner in dry-run mode.");
   }
@@ -229,8 +233,13 @@ async function main() {
         }
       : undefined;
 
-  const scanner = new JobScanner({ serpApiKey, targetCompanies, gmail });
-  const newJobs = await scanner.scan(scanConfig, existingHashes);
+  const scanner = new JobScanner({
+    serpApiKey,
+    targetCompanies,
+    gmail,
+    includeLinkedInAlertStubs: process.env.INCLUDE_LINKEDIN_ALERT_STUBS === "true",
+  });
+  const newJobs = await scanner.scan(scanConfig, existingHashes, existingUrls);
 
   if (newJobs.length === 0) {
     console.log("No new jobs to score or insert.");
@@ -299,8 +308,9 @@ async function main() {
         continue;
       }
 
-      // Auto-tailor resume PDF for high-scoring matches (> 80%)
-      if (match.score > 80 && tailor) {
+      // Auto-tailor resume PDF only for high-scoring matches (> 80%) that include a full job description
+      const hasFullDescription = (job.description || "").trim().length >= 250;
+      if (match.score > 80 && tailor && hasFullDescription) {
         try {
           const tailored = await tailor.tailorResume(
             profile,
