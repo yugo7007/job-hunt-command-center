@@ -261,7 +261,14 @@ async function main() {
     (targetCompanies || []).map((c) => c.name.toLowerCase().trim())
   );
 
-  const savedSummary: { score: number; title: string; company: string; source: string }[] = [];
+  const minDisplayMatchScore = Number(process.env.MIN_MATCH_SCORE || 65);
+  const savedSummary: {
+    score: number;
+    title: string;
+    company: string;
+    source: string;
+    status: string;
+  }[] = [];
 
   for (const job of jobsToProcess) {
     let match: MatchResult;
@@ -280,6 +287,7 @@ async function main() {
     }
 
     const jobHash = generateJobHash(job);
+    const initialStatus = match.score >= minDisplayMatchScore ? "new" : "dismissed";
 
     if (supabase) {
       const { data: insertedJob, error } = await supabase
@@ -292,7 +300,7 @@ async function main() {
           source_url: job.sourceUrl,
           source_name: job.sourceName,
           match_score: match.score,
-          status: "new",
+          status: initialStatus,
           job_hash: jobHash,
           raw_data: {
             ...job.rawData,
@@ -308,66 +316,68 @@ async function main() {
         continue;
       }
 
-      // Auto-tailor resume PDF only for high-scoring matches (> 80%) that include a full job description
-      const hasFullDescription = (job.description || "").trim().length >= 250;
-      if (match.score > 80 && tailor && hasFullDescription) {
-        try {
-          const tailored = await tailor.tailorResume(
-            profile,
-            job.description || `${job.title} at ${job.company}`,
-            job.title,
-            job.company
-          );
-          const merged = mergeTailoredResume(profile, tailored);
-          const pdfBuffer = await pdfGenerator.generateResumePDF(merged);
-          const storagePath = `tailored/${insertedJob.id}/${Date.now()}.pdf`;
+      if (initialStatus === "new") {
+        // Auto-tailor resume PDF only for high-scoring matches (> 80%) that include a full job description
+        const hasFullDescription = (job.description || "").trim().length >= 250;
+        if (match.score > 80 && tailor && hasFullDescription) {
+          try {
+            const tailored = await tailor.tailorResume(
+              profile,
+              job.description || `${job.title} at ${job.company}`,
+              job.title,
+              job.company
+            );
+            const merged = mergeTailoredResume(profile, tailored);
+            const pdfBuffer = await pdfGenerator.generateResumePDF(merged);
+            const storagePath = `tailored/${insertedJob.id}/${Date.now()}.pdf`;
 
-          const { error: uploadErr } = await supabase.storage
-            .from(RESUMES_BUCKET)
-            .upload(storagePath, pdfBuffer, {
-              contentType: "application/pdf",
-              upsert: true,
+            const { error: uploadErr } = await supabase.storage
+              .from(RESUMES_BUCKET)
+              .upload(storagePath, pdfBuffer, {
+                contentType: "application/pdf",
+                upsert: true,
+              });
+
+            await supabase.from("resumes").insert({
+              job_id: insertedJob.id,
+              tailored_content: merged,
+              pdf_storage_path: uploadErr ? null : storagePath,
+              changes_made: {
+                keywordsAdded: tailored.keywordsAdded,
+                changesSummary: tailored.changesSummary,
+              },
             });
 
-          await supabase.from("resumes").insert({
-            job_id: insertedJob.id,
-            tailored_content: merged,
-            pdf_storage_path: uploadErr ? null : storagePath,
-            changes_made: {
-              keywordsAdded: tailored.keywordsAdded,
-              changesSummary: tailored.changesSummary,
-            },
-          });
-
-          console.log(`[Resume] Auto-tailored PDF saved for "${job.title}" (${match.score}%)`);
-        } catch (tailorErr) {
-          console.warn(`[Resume] Auto-tailor failed for "${job.title}":`, tailorErr);
-        }
-      }
-
-      // Send instant Telegram alert for hot matches (>=85%) or watched target companies
-      if (notifier) {
-        try {
-          if (match.score >= 85) {
-            await notifier.sendHotMatch({
-              jobId: insertedJob.id,
-              title: job.title,
-              company: job.company,
-              location: job.location,
-              matchScore: match.score,
-              sourceUrl: job.sourceUrl,
-            });
-          } else if (targetCompanyNames.has(job.company.toLowerCase().trim())) {
-            await notifier.sendTargetCompanyAlert({
-              jobId: insertedJob.id,
-              title: job.title,
-              company: job.company,
-              location: job.location,
-              sourceUrl: job.sourceUrl,
-            });
+            console.log(`[Resume] Auto-tailored PDF saved for "${job.title}" (${match.score}%)`);
+          } catch (tailorErr) {
+            console.warn(`[Resume] Auto-tailor failed for "${job.title}":`, tailorErr);
           }
-        } catch (notifyErr) {
-          console.warn(`[Telegram] Alert failed for "${job.title}":`, notifyErr);
+        }
+
+        // Send instant Telegram alert for hot matches (>=85%) or watched target companies
+        if (notifier) {
+          try {
+            if (match.score >= 85) {
+              await notifier.sendHotMatch({
+                jobId: insertedJob.id,
+                title: job.title,
+                company: job.company,
+                location: job.location,
+                matchScore: match.score,
+                sourceUrl: job.sourceUrl,
+              });
+            } else if (targetCompanyNames.has(job.company.toLowerCase().trim())) {
+              await notifier.sendTargetCompanyAlert({
+                jobId: insertedJob.id,
+                title: job.title,
+                company: job.company,
+                location: job.location,
+                sourceUrl: job.sourceUrl,
+              });
+            }
+          } catch (notifyErr) {
+            console.warn(`[Telegram] Alert failed for "${job.title}":`, notifyErr);
+          }
         }
       }
     }
@@ -377,13 +387,20 @@ async function main() {
       title: job.title,
       company: job.company,
       source: job.sourceName,
+      status: initialStatus,
     });
   }
 
   savedSummary.sort((a, b) => b.score - a.score);
-  console.log(`\nSaved ${savedSummary.length} new job(s)${supabase ? " to Supabase" : " (dry-run)"}:`);
+  const shownCount = savedSummary.filter((s) => s.status === "new").length;
+  const hiddenCount = savedSummary.length - shownCount;
+  console.log(
+    `\nProcessed ${savedSummary.length} job(s)${supabase ? " to Supabase" : " (dry-run)"} — ${shownCount} shown in New Matches (>=${minDisplayMatchScore}%), ${hiddenCount} auto-dismissed (<${minDisplayMatchScore}%):`
+  );
   for (const item of savedSummary) {
-    console.log(`  [${item.score}%] ${item.title} @ ${item.company} (${item.source})`);
+    console.log(
+      `  [${item.score}%] [${item.status}] ${item.title} @ ${item.company} (${item.source})`
+    );
   }
 }
 

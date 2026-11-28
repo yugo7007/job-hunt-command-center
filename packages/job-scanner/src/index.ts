@@ -8,8 +8,11 @@ export { discoverBoardUrlFromCareerPage } from "./sources/company-pages";
 export {
   isStaffingAgency,
   isChipDesignRole,
+  isNonBscOrStudentRole,
   isOverSeniorRole,
   isRelevantEngineeringRole,
   matchesLocation,
+  extractMinRequiredYears,
+  requiresTooMuchExperience,
 } from "./utils";
 export type { JobResult, ScanConfig, JobSource } from "./types";

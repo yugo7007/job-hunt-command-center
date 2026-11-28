@@ -33,7 +33,6 @@ const CORE_ENGINEERING_PATTERNS = [
   /\bcommunication\s*engineer/i,
   /\bvalidation\b/i,
   /\bintegration\b/i,
-  /\bpractical\s*engineer/i,
   /\bmixed[- ]signal/i,
   /\bpower\s*electronics/i,
   /\bc#\b/i,
@@ -42,6 +41,15 @@ const CORE_ENGINEERING_PATTERNS = [
   /\bnetwork\s*(&|and)?\s*information\s*security/i,
   /\belectrical/i,
   /\belectronics/i,
+];
+
+const NON_ENGINEER_LEVEL_PATTERNS = [
+  /\bpractical\s*engineer/i,
+  /\btechnician\b/i,
+  /\btechnologist\b/i,
+  /\bstudent\b/i,
+  /\bintern(ship)?\b/i,
+  /הנדסאי/,
 ];
 
 const EXCLUDED_CHIP_DESIGN_PATTERNS = [
@@ -114,12 +122,20 @@ const STAFFING_DESCRIPTION_PATTERNS = [
 ];
 
 const OVER_SENIOR_TITLE_PATTERNS = [
+  /\bsenior\b/i,
+  /\bsr\.?\b/i,
+  /\barchitect\b/i,
+  /\bteam\s*lead(er)?\b/i,
+  /\btech\s*lead\b/i,
+  /\bgroup\s*lead\b/i,
+  /\blead\s*engineer\b/i,
+  /\bmanager\b/i,
   /\bprincipal\b/i,
   /\bstaff\b/i,
   /\bdirector\b/i,
   /\bvp\b/i,
-  /\bvice president\b/i,
-  /\bhead of\b/i,
+  /\bvice\s*president\b/i,
+  /\bhead\s*of\b/i,
   /\bchief\b/i,
   /\bdistinguished\b/i,
   /\bfellow\b/i,
@@ -250,6 +266,12 @@ export function isStaffingAgency(company: string, description = ""): boolean {
   return false;
 }
 
+export function isNonBscOrStudentRole(title: string): boolean {
+  const lower = title.toLowerCase().trim();
+  if (!lower) return false;
+  return NON_ENGINEER_LEVEL_PATTERNS.some((pattern) => pattern.test(lower));
+}
+
 export function isRelevantEngineeringRole(
   title: string,
   keywords: string[]
@@ -258,6 +280,7 @@ export function isRelevantEngineeringRole(
   if (!lower) return false;
 
   if (isChipDesignRole(lower)) return false;
+  if (isNonBscOrStudentRole(lower)) return false;
 
   for (const excluded of NON_ENGINEERING_TITLE_PATTERNS) {
     if (excluded.test(lower)) return false;
@@ -276,7 +299,8 @@ export function isRelevantEngineeringRole(
 }
 
 /**
- * Excludes clearly over-senior titles (e.g. Principal, Director, VP) when targeting entry/junior roles.
+ * Excludes clearly over-senior titles (Senior, Architect, Lead, Manager, Principal, Director, VP)
+ * when targeting entry/junior roles.
  */
 export function isOverSeniorRole(title: string, seniority: string): boolean {
   const normalizedSeniority = seniority.toLowerCase().trim();
@@ -284,4 +308,65 @@ export function isOverSeniorRole(title: string, seniority: string): boolean {
     return false;
   }
   return OVER_SENIOR_TITLE_PATTERNS.some((pattern) => pattern.test(title));
+}
+
+const EXPERIENCE_REQUIREMENT_PATTERNS = [
+  /\b(\d{1,2})\s*\+\s*years?(?:\s+of)?(?:\s+[a-z0-9/+&.,()-]+){0,6}\s+experience\b/gi,
+  /\b(\d{1,2})\s*(?:-|–|—|to)\s*\d{1,2}\s*\+?\s*years?(?:\s+of)?(?:\s+[a-z0-9/+&.,()-]+){0,6}\s+experience\b/gi,
+  /\b(?:at\s+least|minimum(?:\s+of)?|min\.?)\s*(\d{1,2})\s*\+?\s*years?(?:\s+of)?(?:\s+[a-z0-9/+&.,()-]+){0,5}\s*(?:experience|exp\.)?\b/gi,
+  /\bexperience(?:\s+of)?(?:\s+at\s+least)?\s*:?\s*(\d{1,2})\s*\+?\s*years?\b/gi,
+  /\b(\d{1,2})\s*\+?\s*years?\s+(?:of\s+)?(?:hands[- ]on|industry|relevant|practical|professional|proven|working)\s+experience\b/gi,
+];
+
+/**
+ * Extracts the lowest minimum years-of-experience requirement mentioned in a job description,
+ * returning null if no numeric experience requirement is detected.
+ * If multiple requirements appear (e.g. "15+ years..., including 7+ years in..."), returns the highest minimum bar
+ * that applies to the role, or ignores numbers > 25 (e.g. years/company age).
+ */
+export function extractMinRequiredYears(description: string): number | null {
+  if (!description) return null;
+
+  let maxRequirement: number | null = null;
+  const lines = description.split(/\r?\n/);
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    // Skip company marketing boilerplate ("founded 20 years ago", "over 15 years in the market")
+    if (/\b(founded|established|in business|in the market|company history|track record of)\b/i.test(line)) {
+      continue;
+    }
+
+    for (const pattern of EXPERIENCE_REQUIREMENT_PATTERNS) {
+      pattern.lastIndex = 0;
+      let m: RegExpExecArray | null;
+      while ((m = pattern.exec(line)) !== null) {
+        const years = Number(m[1]);
+        if (!Number.isFinite(years) || years <= 0 || years > 25) continue;
+        if (maxRequirement === null || years > maxRequirement) {
+          maxRequirement = years;
+        }
+      }
+    }
+  }
+
+  return maxRequirement;
+}
+
+/**
+ * Returns true if the role explicitly requires more years of experience than allowed for the target seniority.
+ * For junior/entry roles, defaults to rejecting requirements of 4+ years (maxMinYears = 3).
+ */
+export function requiresTooMuchExperience(
+  description: string,
+  seniority: string,
+  maxMinYears = 3
+): boolean {
+  const normalizedSeniority = seniority.toLowerCase().trim();
+  if (normalizedSeniority !== "junior" && normalizedSeniority !== "entry") {
+    return false;
+  }
+  const required = extractMinRequiredYears(description);
+  return required !== null && required > maxMinYears;
 }

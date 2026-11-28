@@ -4,6 +4,7 @@ import {
   isRelevantEngineeringRole,
   isStaffingAgency,
   matchesLocation,
+  requiresTooMuchExperience,
   stripHtml,
 } from "../utils";
 
@@ -55,11 +56,13 @@ export class GoogleJobsSource implements JobSource {
         const data = (await res.json()) as { jobs?: JobicyJob[] };
         for (const job of data.jobs || []) {
           const geo = job.jobGeo || "";
+          const description = stripHtml(job.jobDescription || job.jobExcerpt || job.jobTitle);
           if (
             isStaffingAgency(job.companyName, job.jobDescription) ||
             !matchesLocation(geo, config.locations) ||
             !isRelevantEngineeringRole(job.jobTitle, config.keywords) ||
-            isOverSeniorRole(job.jobTitle, config.seniority || "junior")
+            isOverSeniorRole(job.jobTitle, config.seniority || "junior") ||
+            requiresTooMuchExperience(description, config.seniority || "junior")
           ) {
             continue;
           }
@@ -73,7 +76,7 @@ export class GoogleJobsSource implements JobSource {
             title: job.jobTitle,
             company: job.companyName,
             location: geo,
-            description: stripHtml(job.jobDescription || job.jobExcerpt || job.jobTitle),
+            description,
             sourceUrl: job.url,
             sourceName: "Jobicy",
             postedAt: job.pubDate,
@@ -96,11 +99,13 @@ export class GoogleJobsSource implements JobSource {
         const data = (await res.json()) as { jobs?: RemotiveJob[] };
         for (const job of data.jobs || []) {
           const geo = job.candidate_required_location || "";
+          const description = stripHtml(job.description || job.title);
           if (
             isStaffingAgency(job.company_name, job.description) ||
             !matchesLocation(geo, config.locations) ||
             !isRelevantEngineeringRole(job.title, config.keywords) ||
-            isOverSeniorRole(job.title, config.seniority || "junior")
+            isOverSeniorRole(job.title, config.seniority || "junior") ||
+            requiresTooMuchExperience(description, config.seniority || "junior")
           ) {
             continue;
           }
@@ -109,7 +114,7 @@ export class GoogleJobsSource implements JobSource {
             title: job.title,
             company: job.company_name,
             location: geo,
-            description: stripHtml(job.description || job.title),
+            description,
             sourceUrl: job.url,
             sourceName: "Remotive",
             postedAt: job.publication_date,

@@ -7,6 +7,7 @@ Consider:
 - Education fit (degree, specialization)
 - Location match
 - Seniority alignment
+- Penalize heavily (score under 50) if the job requires 4+ years of industry experience or senior/architect/lead level for a junior (0-3 yrs) candidate.
 
 Respond with ONLY a JSON object:
 {

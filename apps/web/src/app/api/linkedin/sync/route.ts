@@ -147,6 +147,7 @@ export async function POST() {
       }
 
       const jobHash = generateJobHash(job);
+      const status = match.score >= 65 ? "new" : "dismissed";
       const { data: created, error } = await supabase
         .from("jobs")
         .insert({
@@ -157,7 +158,7 @@ export async function POST() {
           source_url: job.sourceUrl,
           source_name: job.sourceName,
           match_score: match.score,
-          status: "new",
+          status,
           job_hash: jobHash,
           raw_data: {
             ...job.rawData,
@@ -168,7 +169,7 @@ export async function POST() {
         .select("id, title, company, match_score")
         .single();
 
-      if (!error && created) {
+      if (!error && created && status === "new") {
         inserted.push(created);
       }
     }

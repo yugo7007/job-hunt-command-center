@@ -4,6 +4,7 @@ import {
   isRelevantEngineeringRole,
   isStaffingAgency,
   matchesLocation,
+  requiresTooMuchExperience,
   stripHtml,
 } from "../utils";
 
@@ -69,8 +70,32 @@ interface LeverPosting {
   hostedUrl: string;
   descriptionPlain?: string;
   description?: string;
+  openingPlain?: string;
+  additionalPlain?: string;
+  additional?: string;
+  lists?: { text?: string; content?: string }[];
   createdAt?: number;
   categories?: { location?: string; team?: string };
+}
+
+function buildLeverDescription(p: LeverPosting): string {
+  const parts: string[] = [];
+  const intro = p.descriptionPlain || p.openingPlain || stripHtml(p.description || "");
+  if (intro) parts.push(intro.trim());
+
+  if (Array.isArray(p.lists)) {
+    for (const section of p.lists) {
+      const heading = (section.text || "").trim();
+      const body = stripHtml(section.content || "");
+      if (!heading && !body) continue;
+      parts.push(`${heading ? `## ${heading}\n` : ""}${body}`.trim());
+    }
+  }
+
+  const additional = p.additionalPlain || stripHtml(p.additional || "");
+  if (additional) parts.push(additional.trim());
+
+  return parts.join("\n\n").trim() || p.text;
 }
 
 interface AshbyResponse {
@@ -248,6 +273,8 @@ async function fetchComeetJobs(
       }
     }
 
+    if (requiresTooMuchExperience(description, seniority)) continue;
+
     results.push({
       title: pos.name,
       company: pos.company_name || company.name,
@@ -276,18 +303,23 @@ async function fetchGreenhouseJobs(
   const seniority = config.seniority || "junior";
   const data = (await res.json()) as GreenhouseResponse;
   return (data.jobs || [])
+    .map((j) => ({
+      raw: j,
+      description: stripHtml(j.content || j.title),
+    }))
     .filter(
-      (j) =>
-        !isStaffingAgency(company.name, j.content || "") &&
+      ({ raw: j, description }) =>
+        !isStaffingAgency(company.name, description) &&
         matchesLocation(j.location?.name || "", config.locations) &&
         isRelevantEngineeringRole(j.title, config.keywords) &&
-        !isOverSeniorRole(j.title, seniority)
+        !isOverSeniorRole(j.title, seniority) &&
+        !requiresTooMuchExperience(description, seniority)
     )
-    .map((j) => ({
+    .map(({ raw: j, description }) => ({
       title: j.title,
       company: company.name,
       location: j.location?.name || "Israel",
-      description: stripHtml(j.content || j.title),
+      description,
       sourceUrl: j.absolute_url,
       sourceName: `${company.name} (Greenhouse)`,
       postedAt: j.updated_at,
@@ -308,18 +340,23 @@ async function fetchLeverJobs(
   const seniority = config.seniority || "junior";
   const postings = (await res.json()) as LeverPosting[];
   return postings
+    .map((p) => ({
+      raw: p,
+      description: buildLeverDescription(p),
+    }))
     .filter(
-      (p) =>
-        !isStaffingAgency(company.name, p.descriptionPlain || p.description || "") &&
+      ({ raw: p, description }) =>
+        !isStaffingAgency(company.name, description) &&
         matchesLocation(p.categories?.location || "", config.locations) &&
         isRelevantEngineeringRole(p.text, config.keywords) &&
-        !isOverSeniorRole(p.text, seniority)
+        !isOverSeniorRole(p.text, seniority) &&
+        !requiresTooMuchExperience(description, seniority)
     )
-    .map((p) => ({
+    .map(({ raw: p, description }) => ({
       title: p.text,
       company: company.name,
       location: p.categories?.location || "Israel",
-      description: p.descriptionPlain || stripHtml(p.description || p.text),
+      description,
       sourceUrl: p.hostedUrl,
       sourceName: `${company.name} (Lever)`,
       postedAt: p.createdAt ? new Date(p.createdAt).toISOString() : undefined,
@@ -338,18 +375,23 @@ async function fetchAshbyJobs(
   const seniority = config.seniority || "junior";
   const data = (await res.json()) as AshbyResponse;
   return (data.jobs || [])
+    .map((j) => ({
+      raw: j,
+      description: j.descriptionPlain || stripHtml(j.descriptionHtml || j.title),
+    }))
     .filter(
-      (j) =>
-        !isStaffingAgency(company.name, j.descriptionPlain || j.descriptionHtml || "") &&
+      ({ raw: j, description }) =>
+        !isStaffingAgency(company.name, description) &&
         matchesLocation(j.location || "", config.locations) &&
         isRelevantEngineeringRole(j.title, config.keywords) &&
-        !isOverSeniorRole(j.title, seniority)
+        !isOverSeniorRole(j.title, seniority) &&
+        !requiresTooMuchExperience(description, seniority)
     )
-    .map((j) => ({
+    .map(({ raw: j, description }) => ({
       title: j.title,
       company: company.name,
       location: j.location || "Israel",
-      description: j.descriptionPlain || stripHtml(j.descriptionHtml || j.title),
+      description,
       sourceUrl: j.jobUrl || company.careerUrl,
       sourceName: `${company.name} (Ashby)`,
       postedAt: j.publishedAt,
