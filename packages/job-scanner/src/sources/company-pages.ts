@@ -21,23 +21,38 @@ const DEFAULT_TARGET_COMPANIES: CompanyConfig[] = [
 ];
 
 const KNOWN_BOARD_ALIASES: { match: RegExp; boardUrl: string }[] = [
-  {
-    match: /solaredge\.com/i,
-    boardUrl: "https://www.comeet.com/jobs/SolarEdge/71.00A",
-  },
-  {
-    match: /drivenets\.com/i,
-    boardUrl: "https://www.comeet.com/jobs/drivenets/72.006",
-  },
-  {
-    match: /uveye\.com/i,
-    boardUrl: "https://www.comeet.com/jobs/uveye/92.00F",
-  },
-  {
-    match: /mobileye\.com/i,
-    boardUrl: "https://jobs.eu.lever.co/mobileye",
-  },
+  { match: /solaredge\.com/i, boardUrl: "https://www.comeet.com/jobs/SolarEdge/71.00A" },
+  { match: /drivenets\.com/i, boardUrl: "https://www.comeet.com/jobs/drivenets/72.006" },
+  { match: /uveye\.com/i, boardUrl: "https://www.comeet.com/jobs/uveye/92.00F" },
+  { match: /mobileye\.com/i, boardUrl: "https://jobs.eu.lever.co/mobileye" },
+  { match: /ceragon\.com/i, boardUrl: "https://www.comeet.com/jobs/ceragon/D3.003" },
+  { match: /airoboticsdrones\.com/i, boardUrl: "https://www.comeet.com/jobs/airobotics/AA.005" },
+  { match: /sentrycs\.com/i, boardUrl: "https://www.comeet.com/jobs/sentrycs/88.002" },
+  { match: /menteebot\.com/i, boardUrl: "https://www.comeet.com/jobs/mentee_robotics/6A.002" },
+  { match: /infinidat\.com/i, boardUrl: "https://www.comeet.com/jobs/infinidat/D6.003" },
+  { match: /arberobotics\.com/i, boardUrl: "https://www.comeet.com/jobs/arbe/C6.001" },
+  { match: /wiliot\.com/i, boardUrl: "https://www.comeet.com/jobs/wiliot/F6.003" },
+  { match: /nextsilicon\.com/i, boardUrl: "https://www.comeet.com/jobs/nextsilicon/18.007" },
+  { match: /trieye\.tech/i, boardUrl: "https://www.comeet.com/jobs/trieye/A6.00E" },
+  { match: /imagry\.co/i, boardUrl: "https://www.comeet.com/jobs/imagry/B7.00F" },
+  { match: /bluewhite\.co/i, boardUrl: "https://www.comeet.com/jobs/bluewhite/D5.00D" },
+  { match: /percepto\.co/i, boardUrl: "https://www.comeet.com/jobs/percepto/44.000" },
+  { match: /electreon\.com/i, boardUrl: "https://boards.greenhouse.io/electreon" },
 ];
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 8000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 interface ComeetPosition {
   name: string;
@@ -217,7 +232,7 @@ async function fetchComeetJobs(
   boardUrl: string,
   config: ScanConfig
 ): Promise<JobResult[]> {
-  const res = await fetch(boardUrl, {
+  const res = await fetchWithTimeout(boardUrl, {
     headers: { "User-Agent": "Mozilla/5.0 (compatible; JobHuntScanner/1.0)" },
   });
   if (!res.ok) {
@@ -258,7 +273,7 @@ async function fetchComeetJobs(
 
     if (pos.url_comeet_hosted_page) {
       try {
-        const detailRes = await fetch(pos.url_comeet_hosted_page, {
+        const detailRes = await fetchWithTimeout(pos.url_comeet_hosted_page, {
           headers: { "User-Agent": "Mozilla/5.0 (compatible; JobHuntScanner/1.0)" },
         });
         if (detailRes.ok) {

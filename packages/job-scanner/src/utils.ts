@@ -142,7 +142,6 @@ const OVER_SENIOR_TITLE_PATTERNS = [
 ];
 
 const CENTRAL_ISRAEL_FALLBACKS = [
-  "israel",
   "tel aviv",
   "tel aviv district",
   "herzliya",
@@ -170,6 +169,8 @@ const CENTRAL_ISRAEL_FALLBACKS = [
   "center district",
   "central district",
   "yehud",
+  "yehud-monosson",
+  "yehud monosson",
   "or yehuda",
   "lod",
   "rosh haayin",
@@ -180,10 +181,60 @@ const CENTRAL_ISRAEL_FALLBACKS = [
   "kiryat ono",
   "ramla",
   "kfar netter",
+  "beit yanai",
+  "even yehuda",
+  "kadima",
+  "kfar yona",
+  "tel mond",
+  "givat shmuel",
+  "azor",
+  "gan yavne",
+  "gedera",
+  "mazkeret batya",
+];
+
+const NON_CENTRAL_ISRAEL_CITIES = [
   "haifa",
-  "jerusalem",
   "yokneam",
+  "yoqneam",
+  "jerusalem",
+  "beer sheva",
+  "be'er sheva",
+  "beersheba",
+  "migdal haemek",
+  "migdal ha'emek",
+  "kiryat gat",
   "caesarea",
+  "eilat",
+  "karmiel",
+  "tiberias",
+  "nazareth",
+  "afula",
+  "ashkelon",
+  "sderot",
+  "nahariya",
+  "akko",
+  "acre",
+  "hadera",
+  "zichron yaakov",
+  "pardes hanna",
+  "kiryat shmona",
+  "safed",
+  "tzfat",
+  "arad",
+  "dimona",
+  "omer",
+  "lehavim",
+  "meitar",
+  "nesher",
+  "tirat carmel",
+  "kiryat bialik",
+  "kiryat motzkin",
+  "kiryat yam",
+  "kiryat ata",
+  "ma'alot",
+  "misgav",
+  "ramat yishai",
 ];
 
 export function stripHtml(input: string): string {
@@ -212,7 +263,8 @@ export function stripHtml(input: string): string {
 }
 
 /**
- * Strictly requires Israel or a configured Israeli city (ignores global/EMEA/Anywhere-only listings).
+ * Strictly requires Central Israel (or generic "Israel" when no non-Central city is present).
+ * Rejects Haifa, Yokneam, Jerusalem, North, and South cities unless a Central Israel city is also listed.
  */
 export function matchesLocation(
   locationText: string,
@@ -221,16 +273,27 @@ export function matchesLocation(
   const loc = locationText.toLowerCase().trim();
   if (!loc) return false;
 
-  const candidates = new Set<string>([
+  const centralCandidates = new Set<string>([
     ...CENTRAL_ISRAEL_FALLBACKS,
-    ...targetLocations.map((l) => l.toLowerCase().trim()).filter(Boolean),
+    ...targetLocations
+      .map((l) => l.toLowerCase().trim())
+      .filter((l) => l && l !== "israel"),
   ]);
 
-  for (const candidate of candidates) {
-    if (loc.includes(candidate)) return true;
+  let hasCentralCity = false;
+  for (const candidate of centralCandidates) {
+    if (loc.includes(candidate)) {
+      hasCentralCity = true;
+      break;
+    }
   }
 
-  return false;
+  if (hasCentralCity) return true;
+
+  const hasNonCentralCity = NON_CENTRAL_ISRAEL_CITIES.some((c) => loc.includes(c));
+  if (hasNonCentralCity) return false;
+
+  return /\bisrael\b/i.test(loc);
 }
 
 export function isChipDesignRole(title: string): boolean {
@@ -369,4 +432,52 @@ export function requiresTooMuchExperience(
   }
   const required = extractMinRequiredYears(description);
   return required !== null && required > maxMinYears;
+}
+
+const PRE_RANK_HIGH_FIT_PATTERNS = [
+  /\bboard\s*design/i,
+  /\bpcb\b/i,
+  /\brf\b/i,
+  /\bsystem\s*engineer/i,
+  /\bsystems\s*engineer/i,
+  /\bhardware\b/i,
+  /\bembedded\b/i,
+  /\bvalidation\b/i,
+  /\bintegration\b/i,
+  /\belectrical\b/i,
+];
+
+/**
+ * Ranks candidate jobs by title relevance & description richness before capping MAX_JOBS_PER_RUN,
+ * so your best target roles are always scored by Gemini first.
+ */
+export function preRankJobs<T extends { title: string; description: string }>(
+  jobs: T[],
+  config: { keywords: string[] }
+): T[] {
+  const scoreTitle = (job: T): number => {
+    const title = job.title.toLowerCase();
+    let score = 0;
+
+    for (const kw of config.keywords) {
+      const clean = kw.toLowerCase().trim();
+      if (clean && title.includes(clean)) score += 25;
+    }
+
+    for (const pat of PRE_RANK_HIGH_FIT_PATTERNS) {
+      if (pat.test(title)) score += 10;
+    }
+
+    if (/\b(junior|entry|graduate|new grad)\b/i.test(title)) {
+      score += 15;
+    }
+
+    if ((job.description || "").trim().length >= 250) {
+      score += 10;
+    }
+
+    return score;
+  };
+
+  return [...jobs].sort((a, b) => scoreTitle(b) - scoreTitle(a));
 }

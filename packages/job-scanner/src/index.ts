@@ -12,6 +12,7 @@ export {
   isOverSeniorRole,
   isRelevantEngineeringRole,
   matchesLocation,
+  preRankJobs,
   extractMinRequiredYears,
   requiresTooMuchExperience,
 } from "./utils";

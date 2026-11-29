@@ -6,6 +6,7 @@ import { PDFGenerator, mergeTailoredResume } from "pdf-generator";
 import { TelegramNotifier } from "telegram-bot";
 import { JobScanner } from "./scanner";
 import { generateJobHash } from "./deduplicator";
+import { preRankJobs } from "./utils";
 import type { JobResult, ScanConfig } from "./types";
 
 const RESUMES_BUCKET = "resumes";
@@ -169,7 +170,7 @@ async function main() {
   const gmailRefreshToken = process.env.GMAIL_REFRESH_TOKEN;
   const telegramBotToken = process.env.TELEGRAM_BOT_TOKEN;
   const telegramChatId = process.env.TELEGRAM_CHAT_ID;
-  const maxJobsPerRun = Number(process.env.MAX_JOBS_PER_RUN || 15);
+  const maxJobsPerRun = Number(process.env.MAX_JOBS_PER_RUN || 50);
 
   const notifier =
     telegramBotToken && telegramChatId
@@ -246,10 +247,11 @@ async function main() {
     return;
   }
 
-  const jobsToProcess = newJobs.slice(0, maxJobsPerRun);
-  if (newJobs.length > maxJobsPerRun) {
+  const rankedJobs = preRankJobs(newJobs, scanConfig);
+  const jobsToProcess = rankedJobs.slice(0, maxJobsPerRun);
+  if (rankedJobs.length > maxJobsPerRun) {
     console.log(
-      `Capping this run at ${maxJobsPerRun} jobs (${newJobs.length - maxJobsPerRun} deferred to next hourly run).`
+      `Pre-ranked ${rankedJobs.length} jobs; processing top ${maxJobsPerRun} (${rankedJobs.length - maxJobsPerRun} deferred to next hourly run).`
     );
   }
 
@@ -270,7 +272,11 @@ async function main() {
     status: string;
   }[] = [];
 
-  for (const job of jobsToProcess) {
+  for (let idx = 0; idx < jobsToProcess.length; idx++) {
+    const job = jobsToProcess[idx];
+    if (matcher && idx > 0) {
+      await new Promise((r) => setTimeout(r, 250));
+    }
     let match: MatchResult;
     if (matcher) {
       try {
