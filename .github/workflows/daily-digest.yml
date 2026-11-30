@@ -2,7 +2,7 @@ name: Daily Digest
 
 on:
   schedule:
-    - cron: '0 5 * * *' # 5:00 UTC = 8:00 AM Israel time (standard)
+    - cron: '17 5 * * *' # Off-peak minute (~8:17 AM Israel time)
   workflow_dispatch:
 
 jobs:

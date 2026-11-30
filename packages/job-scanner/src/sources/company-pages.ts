@@ -460,19 +460,22 @@ export class CompanyPageSource implements JobSource {
       const resolvedUrl = resolveBoardUrl(company.careerUrl);
 
       try {
-        console.log(`[CompanyPages] Checking ${company.name} (${resolvedUrl})`);
-
         const directJobs = await this.fetchFromBoardUrl(company, resolvedUrl, config);
         if (directJobs) {
+          console.log(
+            `[CompanyPages] ${company.name} (${resolvedUrl}) -> ${directJobs.length} matching job(s)`
+          );
           results.push(...directJobs);
           continue;
         }
 
         const discoveredUrl = await discoverBoardUrlFromCareerPage(resolvedUrl);
         if (discoveredUrl) {
-          console.log(`[CompanyPages] Discovered ATS board for ${company.name}: ${discoveredUrl}`);
           const discoveredJobs = await this.fetchFromBoardUrl(company, discoveredUrl, config);
           if (discoveredJobs) {
+            console.log(
+              `[CompanyPages] ${company.name} (discovered ${discoveredUrl}) -> ${discoveredJobs.length} matching job(s)`
+            );
             results.push(...discoveredJobs);
             continue;
           }

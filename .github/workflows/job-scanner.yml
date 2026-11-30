@@ -2,7 +2,7 @@ name: Job Scanner (Hourly)
 
 on:
   schedule:
-    - cron: '0 * * * *'
+    - cron: '23 * * * *' # Off-peak minute avoids GitHub Actions :00 cron congestion/drops
   workflow_dispatch:
 
 jobs:

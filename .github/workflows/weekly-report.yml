@@ -2,7 +2,7 @@ name: Weekly Report
 
 on:
   schedule:
-    - cron: '0 6 * * 0' # 6:00 UTC Sunday = 9:00 AM Israel time
+    - cron: '19 6 * * 0' # Off-peak minute (~9:19 AM Israel time Sunday)
   workflow_dispatch:
 
 jobs:

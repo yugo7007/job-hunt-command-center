@@ -19,10 +19,11 @@ dist/
 *.pem
 Thumbs.db
 
-# Debug
+# Debug & scanner logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+logs/
 
 # Local env files
 .env
