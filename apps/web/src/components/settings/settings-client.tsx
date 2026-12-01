@@ -659,6 +659,7 @@ export function SettingsClient() {
                   try {
                     const res = await fetch("/api/serpapi/sync", { method: "POST" });
                     const data = (await res.json()) as {
+                      boardsDiscovered?: string[];
                       insertedCount?: number;
                       matchedCount?: number;
                       autoDismissedCount?: number;
@@ -666,7 +667,7 @@ export function SettingsClient() {
                     };
                     if (!res.ok) throw new Error(data.error || "SerpAPI scan failed.");
                     toast.success(
-                      `SerpAPI scan complete: ${data.insertedCount ?? 0} added to New Matches (${data.matchedCount ?? 0} passed filters, ${data.autoDismissedCount ?? 0} auto-dismissed)`
+                      `SerpAPI scan complete: scanned ${data.boardsDiscovered?.length ?? 0} discovered boards, added ${data.insertedCount ?? 0} to New Matches (${data.matchedCount ?? 0} passed filters, ${data.autoDismissedCount ?? 0} auto-dismissed)`
                     );
                   } catch (err) {
                     toast.error(err instanceof Error ? err.message : "SerpAPI scan failed.");
@@ -677,7 +678,7 @@ export function SettingsClient() {
                 className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-50"
               >
                 <Globe className={`h-3.5 w-3.5 text-emerald-400 ${serpapiSyncing ? "animate-spin" : ""}`} />
-                {serpapiSyncing ? "Scanning Google Jobs..." : "Run SerpAPI Israel Scan (2 credits)"}
+                {serpapiSyncing ? "Scanning Israeli ATS Boards..." : "Run SerpAPI Israel Scan (2 credits)"}
               </button>
             </div>
           </div>

@@ -1,72 +1,164 @@
 import type { JobSource, JobResult, ScanConfig } from "../types";
+import { isStaffingAgency } from "../utils";
 import {
-  isOverSeniorRole,
-  isRelevantEngineeringRole,
-  isStaffingAgency,
-  matchesLocation,
-  requiresTooMuchExperience,
-} from "../utils";
+  fetchJobsFromBoardUrl,
+  resolveBoardUrl,
+  type CompanyConfig,
+} from "./company-pages";
+
+export interface SerpAPIQuerySpec {
+  q: string;
+  tbs?: string;
+}
 
 export interface SerpAPIOptions {
-  queries?: string[];
+  queries?: (string | SerpAPIQuerySpec)[];
   maxQueries?: number;
+  excludeBoardUrls?: string[];
 }
 
-interface SerpApiJobHighlight {
-  title?: string;
-  items?: string[];
+export interface SerpAPIRunStats {
+  queriesAttempted: number;
+  queriesSucceeded: number;
+  boardsDiscovered: string[];
+  jobsMatched: number;
+  errors: string[];
 }
 
-interface SerpApiApplyOption {
+interface SerpApiOrganicResult {
   title?: string;
   link?: string;
+  snippet?: string;
 }
 
-interface SerpApiJobItem {
-  title: string;
-  company_name: string;
-  location: string;
-  description?: string;
-  share_link?: string;
-  related_links?: { link?: string }[];
-  apply_options?: SerpApiApplyOption[];
-  job_highlights?: SerpApiJobHighlight[];
-  detected_extensions?: {
-    posted_at?: string;
-    salary?: string;
-  };
-  [key: string]: unknown;
+interface SerpApiSearchResponse {
+  organic_results?: SerpApiOrganicResult[];
+  error?: string;
 }
 
-const DEFAULT_SERPAPI_QUERIES = [
-  '("Hardware Engineer" OR "Board Design" OR "PCB Design" OR "RF Engineer") Israel',
-  '("System Engineer" OR "Embedded Systems" OR "Embedded Engineer" OR "Validation Engineer") Israel',
+const DEFAULT_SERPAPI_QUERY_PAIRS: SerpAPIQuerySpec[][] = [
+  [
+    {
+      q: 'site:comeet.com/jobs ("Hardware Engineer" OR "Board Design" OR "RF Engineer" OR "System Engineer" OR "Embedded") Israel',
+    },
+    {
+      q: '(site:boards.greenhouse.io OR site:job-boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.eu.lever.co OR site:jobs.ashbyhq.com) ("Hardware Engineer" OR "RF Engineer" OR "System Engineer" OR "Embedded") Israel -inurl:mobileye',
+    },
+  ],
+  [
+    {
+      q: 'site:comeet.com/jobs ("Hardware Engineer" OR "Board Design" OR "RF Engineer" OR "System Engineer" OR "Embedded") Israel',
+      tbs: "qdr:m",
+    },
+    {
+      q: 'site:comeet.com/jobs ("PCB" OR "Firmware" OR "Power Electronics" OR "Integration Engineer" OR "Validation Engineer") Israel',
+    },
+  ],
 ];
 
-function buildSerpApiDescription(job: SerpApiJobItem): string {
-  const sections: string[] = [];
-  if (job.description?.trim()) {
-    sections.push(job.description.trim());
+const MAX_BOARDS_PER_SCAN = 14;
+const BOARD_FETCH_CONCURRENCY = 4;
+
+function normalizeBoardUrl(rawUrl: string): { boardUrl: string; slug: string } | null {
+  const cleaned = resolveBoardUrl(rawUrl.trim());
+
+  const comeetMatch = cleaned.match(/https?:\/\/(?:www\.)?comeet\.com\/jobs\/([^/?#]+)\/([^/?#]+)/i);
+  if (comeetMatch) {
+    return {
+      boardUrl: `https://www.comeet.com/jobs/${comeetMatch[1]}/${comeetMatch[2]}`,
+      slug: comeetMatch[1],
+    };
   }
-  if (Array.isArray(job.job_highlights)) {
-    for (const h of job.job_highlights) {
-      if (!Array.isArray(h.items) || h.items.length === 0) continue;
-      const heading = h.title ? `## ${h.title}\n` : "";
-      sections.push(`${heading}${h.items.map((item) => `• ${item}`).join("\n")}`);
+
+  const ghMatch = cleaned.match(/https?:\/\/(?:job-)?boards(\.eu)?\.greenhouse\.io\/([^/?#]+)/i);
+  if (ghMatch) {
+    const eu = ghMatch[1] ? ".eu" : "";
+    return {
+      boardUrl: `https://boards${eu}.greenhouse.io/${ghMatch[2]}`,
+      slug: ghMatch[2],
+    };
+  }
+
+  const leverMatch = cleaned.match(/https?:\/\/jobs(\.eu)?\.lever\.co\/([^/?#]+)/i);
+  if (leverMatch) {
+    const eu = leverMatch[1] ? ".eu" : "";
+    return {
+      boardUrl: `https://jobs${eu}.lever.co/${leverMatch[2]}`,
+      slug: leverMatch[2],
+    };
+  }
+
+  const ashbyMatch = cleaned.match(/https?:\/\/jobs\.ashbyhq\.com\/([^/?#]+)/i);
+  if (ashbyMatch) {
+    return {
+      boardUrl: `https://jobs.ashbyhq.com/${ashbyMatch[1]}`,
+      slug: ashbyMatch[1],
+    };
+  }
+
+  return null;
+}
+
+function formatSlugName(slug: string): string {
+  return slug
+    .replace(/[-_]+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function extractCompanyName(title: string | undefined, slug: string): string {
+  if (title) {
+    const trimmed = title.trim();
+    const jobsAtMatch = trimmed.match(/^Jobs\s+at\s+(.+?)(?:\s*[-–|]\s*Comeet.*|\s*$)/i);
+    if (jobsAtMatch?.[1]) {
+      return jobsAtMatch[1].trim();
+    }
+
+    const atMatch = trimmed.match(
+      /\b(?:at|@)\s+([^-–|]+?)(?:\s*[-–|]\s*(?:Comeet|Greenhouse|Lever|Ashby).*|\s*$)/i
+    );
+    if (atMatch?.[1]) {
+      const candidate = atMatch[1].trim();
+      if (candidate && !/^(careers?|jobs?|open positions?)$/i.test(candidate)) {
+        return candidate;
+      }
     }
   }
-  return sections.join("\n\n").trim() || job.title;
+
+  return formatSlugName(slug);
+}
+
+function normalizeQuerySpec(input: string | SerpAPIQuerySpec): SerpAPIQuerySpec {
+  if (typeof input === "string") {
+    return { q: input.trim() };
+  }
+  return {
+    q: input.q.trim(),
+    tbs: input.tbs?.trim() || undefined,
+  };
 }
 
 /**
- * SerpAPI (Google Jobs) integration tuned for the SerpAPI free plan:
- * - Runs at most 2 broad "Israel" queries once/day (~60 credits/month)
- * - Applies all local agency, chip-design, non-B.Sc., senior, 4+ yr, and Central Israel filters locally
+ * SerpAPI Google Search (gl=il) + Live ATS Board Scraper:
+ * - Note: Google Jobs (engine=google_jobs) does not support gl=il / Israel on SerpAPI.
+ * - Instead, uses 2 daily-rotated Google Search (engine=google, gl=il) queries against
+ *   Israeli ATS domains (Comeet, Greenhouse, Lever, Ashby) (~60 credits/month)
+ * - Fetches full job descriptions from each discovered ATS board using the shared ATS parsers
+ *   (applying agency, chip-design, non-B.Sc., senior, 4+ yr, and Central Israel filters locally)
  */
 export class SerpAPISource implements JobSource {
   name = "SerpAPI";
   private apiKey: string;
-  private queries: string[];
+  private queries: SerpAPIQuerySpec[];
+  private excludedBoards: Set<string>;
+
+  public lastRunStats: SerpAPIRunStats = {
+    queriesAttempted: 0,
+    queriesSucceeded: 0,
+    boardsDiscovered: [],
+    jobsMatched: 0,
+    errors: [],
+  };
 
   constructor(apiKey: string, options: SerpAPIOptions = {}) {
     this.apiKey = apiKey;
@@ -76,119 +168,167 @@ export class SerpAPISource implements JobSource {
       .map((q) => q.trim())
       .filter(Boolean);
 
-    const rawQueries =
+    const pairIndex = Math.floor(Date.now() / (24 * 60 * 60 * 1000)) % DEFAULT_SERPAPI_QUERY_PAIRS.length;
+    const rawQueries: (string | SerpAPIQuerySpec)[] =
       options.queries && options.queries.length > 0
         ? options.queries
         : envQueries.length > 0
           ? envQueries
-          : DEFAULT_SERPAPI_QUERIES;
+          : DEFAULT_SERPAPI_QUERY_PAIRS[pairIndex];
 
     const requestedMax = options.maxQueries ?? Number(process.env.SERPAPI_MAX_QUERIES || 2);
     const maxQueries = Math.max(1, Math.min(4, Number.isFinite(requestedMax) ? requestedMax : 2));
-    this.queries = rawQueries.slice(0, maxQueries);
+    this.queries = rawQueries.map(normalizeQuerySpec).filter((q) => q.q).slice(0, maxQueries);
+
+    this.excludedBoards = new Set<string>();
+    for (const url of options.excludeBoardUrls || []) {
+      const normalized = normalizeBoardUrl(url);
+      if (normalized) {
+        this.excludedBoards.add(normalized.boardUrl.toLowerCase());
+      } else if (url.trim()) {
+        this.excludedBoards.add(resolveBoardUrl(url).trim().toLowerCase().replace(/\/+$/, ""));
+      }
+    }
+  }
+
+  private async runSingleQuery(spec: SerpAPIQuerySpec): Promise<{
+    ok: boolean;
+    organic: SerpApiOrganicResult[];
+    error?: string;
+  }> {
+    const params = new URLSearchParams({
+      engine: "google",
+      q: spec.q,
+      gl: "il",
+      hl: "en",
+      api_key: this.apiKey,
+    });
+    if (spec.tbs) {
+      params.set("tbs", spec.tbs);
+    }
+
+    try {
+      const response = await fetch(`https://serpapi.com/search.json?${params}`);
+      const rawText = await response.text();
+      let data: SerpApiSearchResponse = {};
+      try {
+        data = JSON.parse(rawText) as SerpApiSearchResponse;
+      } catch {
+        // Non-JSON error body handled below
+      }
+
+      if (!response.ok) {
+        return {
+          ok: false,
+          organic: [],
+          error: `HTTP ${response.status}: ${data.error || response.statusText || "Request failed"}`,
+        };
+      }
+
+      if (data.error) {
+        if (/hasn't returned any results/i.test(data.error)) {
+          return { ok: true, organic: [] };
+        }
+        return { ok: false, organic: [], error: data.error };
+      }
+
+      return { ok: true, organic: data.organic_results || [] };
+    } catch (err) {
+      return {
+        ok: false,
+        organic: [],
+        error: err instanceof Error ? err.message : "Network error",
+      };
+    }
   }
 
   async search(config: ScanConfig): Promise<JobResult[]> {
+    this.lastRunStats = {
+      queriesAttempted: 0,
+      queriesSucceeded: 0,
+      boardsDiscovered: [],
+      jobsMatched: 0,
+      errors: [],
+    };
+
     if (!this.apiKey) {
       console.log("[SerpAPI] No API key configured, skipping");
       return [];
     }
 
-    const seniority = config.seniority || "junior";
+    this.lastRunStats.queriesAttempted = this.queries.length;
+
+    const queryResponses = await Promise.all(
+      this.queries.map((spec) => this.runSingleQuery(spec))
+    );
+
+    const discoveredMap = new Map<string, CompanyConfig>();
+    for (const res of queryResponses) {
+      if (!res.ok) {
+        if (res.error) this.lastRunStats.errors.push(res.error);
+        continue;
+      }
+
+      this.lastRunStats.queriesSucceeded++;
+      for (const item of res.organic) {
+        if (!item.link) continue;
+        const normalized = normalizeBoardUrl(item.link);
+        if (!normalized) continue;
+
+        const key = normalized.boardUrl.toLowerCase();
+        if (this.excludedBoards.has(key) || discoveredMap.has(key)) continue;
+
+        const companyName = extractCompanyName(item.title, normalized.slug);
+        if (isStaffingAgency(companyName)) continue;
+
+        discoveredMap.set(key, {
+          name: companyName,
+          careerUrl: normalized.boardUrl,
+        });
+      }
+    }
+
+    if (this.lastRunStats.queriesSucceeded === 0 && this.lastRunStats.errors.length > 0) {
+      throw new Error(`SerpAPI request failed: ${this.lastRunStats.errors.join("; ")}`);
+    }
+
+    const boards = Array.from(discoveredMap.values()).slice(0, MAX_BOARDS_PER_SCAN);
+    this.lastRunStats.boardsDiscovered = boards.map((b) => `${b.name} (${b.careerUrl})`);
+
     const results: JobResult[] = [];
     const seenUrls = new Set<string>();
 
-    for (const query of this.queries) {
-      try {
-        const params = new URLSearchParams({
-          engine: "google_jobs",
-          q: query,
-          location: "Israel",
-          gl: "il",
-          hl: "en",
-          chips: "date_posted:3days",
-          api_key: this.apiKey,
-        });
+    for (let i = 0; i < boards.length; i += BOARD_FETCH_CONCURRENCY) {
+      const chunk = boards.slice(i, i + BOARD_FETCH_CONCURRENCY);
+      const settled = await Promise.allSettled(
+        chunk.map((company) => fetchJobsFromBoardUrl(company, company.careerUrl, config))
+      );
 
-        const response = await fetch(`https://serpapi.com/search?${params}`);
-        if (!response.ok) {
-          console.error(`[SerpAPI] HTTP ${response.status} for query "${query}"`);
+      for (let idx = 0; idx < settled.length; idx++) {
+        const outcome = settled[idx];
+        const company = chunk[idx];
+        if (outcome.status === "rejected") {
+          console.warn(`[SerpAPI] Board scan failed for ${company.name}:`, outcome.reason);
           continue;
         }
-
-        const data = (await response.json()) as {
-          jobs_results?: SerpApiJobItem[];
-          error?: string;
-        };
-
-        if (data.error) {
-          console.error(`[SerpAPI] API error for query "${query}": ${data.error}`);
-          continue;
-        }
-
-        const rawList = data.jobs_results || [];
-        let kept = 0;
-        let droppedAgency = 0;
-        let droppedLoc = 0;
-        let droppedRole = 0;
-        let droppedSeniority = 0;
-        let droppedExp = 0;
-
-        for (const job of rawList) {
-          const description = buildSerpApiDescription(job);
-
-          if (isStaffingAgency(job.company_name || "", description)) {
-            droppedAgency++;
-            continue;
-          }
-          if (!matchesLocation(job.location || "", config.locations)) {
-            droppedLoc++;
-            continue;
-          }
-          if (!isRelevantEngineeringRole(job.title || "", config.keywords)) {
-            droppedRole++;
-            continue;
-          }
-          if (isOverSeniorRole(job.title || "", seniority)) {
-            droppedSeniority++;
-            continue;
-          }
-          if (requiresTooMuchExperience(description, seniority)) {
-            droppedExp++;
-            continue;
-          }
-
-          const sourceUrl =
-            job.apply_options?.find((opt) => opt.link)?.link ||
-            job.share_link ||
-            job.related_links?.[0]?.link ||
-            "";
-
-          const urlKey = sourceUrl.trim().toLowerCase();
+        const jobs = outcome.value || [];
+        for (const job of jobs) {
+          const urlKey = (job.sourceUrl || "").trim().toLowerCase();
           if (urlKey && seenUrls.has(urlKey)) continue;
           if (urlKey) seenUrls.add(urlKey);
 
-          kept++;
           results.push({
-            title: job.title,
-            company: job.company_name,
-            location: job.location,
-            description,
-            sourceUrl,
-            sourceName: "SerpAPI/GoogleJobs",
-            postedAt: job.detected_extensions?.posted_at,
-            salary: job.detected_extensions?.salary,
-            rawData: job,
+            ...job,
+            sourceName: `SerpAPI (${job.sourceName})`,
           });
         }
-
-        console.log(
-          `[SerpAPI] "${query}" -> raw=${rawList.length}, kept=${kept} (dropped: agency=${droppedAgency}, nonCentral=${droppedLoc}, nonTarget/chip=${droppedRole}, senior=${droppedSeniority}, 4+yr=${droppedExp})`
-        );
-      } catch (error) {
-        console.error(`[SerpAPI] Error searching "${query}":`, error);
       }
     }
+
+    this.lastRunStats.jobsMatched = results.length;
+    console.log(
+      `[SerpAPI] queries=${this.lastRunStats.queriesSucceeded}/${this.lastRunStats.queriesAttempted}, discoveredBoards=${boards.length}, matchedJobs=${results.length}${this.lastRunStats.errors.length ? `, errors=${this.lastRunStats.errors.join("; ")}` : ""}`
+    );
 
     return results;
   }

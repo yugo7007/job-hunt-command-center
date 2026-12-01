@@ -125,7 +125,7 @@ interface AshbyResponse {
   }[];
 }
 
-function resolveBoardUrl(careerUrl: string): string {
+export function resolveBoardUrl(careerUrl: string): string {
   for (const alias of KNOWN_BOARD_ALIASES) {
     if (alias.match.test(careerUrl)) return alias.boardUrl;
   }
@@ -142,7 +142,7 @@ export async function discoverBoardUrlFromCareerPage(
   if (aliased !== careerUrl) return aliased;
 
   try {
-    const res = await fetch(careerUrl, {
+    const res = await fetchWithTimeout(careerUrl, {
       headers: { "User-Agent": "Mozilla/5.0 (compatible; JobHuntScanner/1.0)" },
       redirect: "follow",
     });
@@ -312,7 +312,7 @@ async function fetchGreenhouseJobs(
   isEu = false
 ): Promise<JobResult[]> {
   const apiHost = isEu ? "boards-api.eu.greenhouse.io" : "boards-api.greenhouse.io";
-  const res = await fetch(`https://${apiHost}/v1/boards/${slug}/jobs?content=true`);
+  const res = await fetchWithTimeout(`https://${apiHost}/v1/boards/${slug}/jobs?content=true`);
   if (!res.ok) throw new Error(`HTTP ${res.status} from Greenhouse (${slug})`);
 
   const seniority = config.seniority || "junior";
@@ -349,7 +349,7 @@ async function fetchLeverJobs(
   isEu = false
 ): Promise<JobResult[]> {
   const apiHost = isEu ? "api.eu.lever.co" : "api.lever.co";
-  const res = await fetch(`https://${apiHost}/v0/postings/${slug}?mode=json`);
+  const res = await fetchWithTimeout(`https://${apiHost}/v0/postings/${slug}?mode=json`);
   if (!res.ok) throw new Error(`HTTP ${res.status} from Lever (${slug})`);
 
   const seniority = config.seniority || "junior";
@@ -384,7 +384,7 @@ async function fetchAshbyJobs(
   slug: string,
   config: ScanConfig
 ): Promise<JobResult[]> {
-  const res = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${slug}`);
+  const res = await fetchWithTimeout(`https://api.ashbyhq.com/posting-api/job-board/${slug}`);
   if (!res.ok) throw new Error(`HTTP ${res.status} from Ashby (${slug})`);
 
   const seniority = config.seniority || "junior";
@@ -414,6 +414,33 @@ async function fetchAshbyJobs(
     }));
 }
 
+export async function fetchJobsFromBoardUrl(
+  company: CompanyConfig,
+  boardUrl: string,
+  config: ScanConfig
+): Promise<JobResult[] | null> {
+  if (/comeet\.com\/jobs\//i.test(boardUrl)) {
+    return fetchComeetJobs(company, boardUrl, config);
+  }
+
+  const ghMatch = boardUrl.match(/(?:job-)?boards(\.eu)?\.greenhouse\.io\/([^/?#]+)/i);
+  if (ghMatch) {
+    return fetchGreenhouseJobs(company, ghMatch[2], config, Boolean(ghMatch[1]));
+  }
+
+  const leverMatch = boardUrl.match(/jobs(\.eu)?\.lever\.co\/([^/?#]+)/i);
+  if (leverMatch) {
+    return fetchLeverJobs(company, leverMatch[2], config, Boolean(leverMatch[1]));
+  }
+
+  const ashbyMatch = boardUrl.match(/jobs\.ashbyhq\.com\/([^/?#]+)/i);
+  if (ashbyMatch) {
+    return fetchAshbyJobs(company, ashbyMatch[1], config);
+  }
+
+  return null;
+}
+
 /**
  * Direct watcher for configured target company career pages (Comeet, Greenhouse US/EU, Lever US/EU, Ashby)
  */
@@ -425,33 +452,6 @@ export class CompanyPageSource implements JobSource {
     this.companies = companies.length > 0 ? companies : DEFAULT_TARGET_COMPANIES;
   }
 
-  private async fetchFromBoardUrl(
-    company: CompanyConfig,
-    boardUrl: string,
-    config: ScanConfig
-  ): Promise<JobResult[] | null> {
-    if (/comeet\.com\/jobs\//i.test(boardUrl)) {
-      return fetchComeetJobs(company, boardUrl, config);
-    }
-
-    const ghMatch = boardUrl.match(/(?:job-)?boards(\.eu)?\.greenhouse\.io\/([^/?#]+)/i);
-    if (ghMatch) {
-      return fetchGreenhouseJobs(company, ghMatch[2], config, Boolean(ghMatch[1]));
-    }
-
-    const leverMatch = boardUrl.match(/jobs(\.eu)?\.lever\.co\/([^/?#]+)/i);
-    if (leverMatch) {
-      return fetchLeverJobs(company, leverMatch[2], config, Boolean(leverMatch[1]));
-    }
-
-    const ashbyMatch = boardUrl.match(/jobs\.ashbyhq\.com\/([^/?#]+)/i);
-    if (ashbyMatch) {
-      return fetchAshbyJobs(company, ashbyMatch[1], config);
-    }
-
-    return null;
-  }
-
   async search(config: ScanConfig): Promise<JobResult[]> {
     const results: JobResult[] = [];
 
@@ -460,7 +460,7 @@ export class CompanyPageSource implements JobSource {
       const resolvedUrl = resolveBoardUrl(company.careerUrl);
 
       try {
-        const directJobs = await this.fetchFromBoardUrl(company, resolvedUrl, config);
+        const directJobs = await fetchJobsFromBoardUrl(company, resolvedUrl, config);
         if (directJobs) {
           console.log(
             `[CompanyPages] ${company.name} (${resolvedUrl}) -> ${directJobs.length} matching job(s)`
@@ -471,7 +471,7 @@ export class CompanyPageSource implements JobSource {
 
         const discoveredUrl = await discoverBoardUrlFromCareerPage(resolvedUrl);
         if (discoveredUrl) {
-          const discoveredJobs = await this.fetchFromBoardUrl(company, discoveredUrl, config);
+          const discoveredJobs = await fetchJobsFromBoardUrl(company, discoveredUrl, config);
           if (discoveredJobs) {
             console.log(
               `[CompanyPages] ${company.name} (discovered ${discoveredUrl}) -> ${discoveredJobs.length} matching job(s)`

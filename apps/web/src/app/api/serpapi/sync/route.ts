@@ -107,11 +107,16 @@ export async function POST() {
     }
 
     const source = new SerpAPISource(serpApiKey);
-    const filteredJobs = await source.search(scanConfig);
-    const uniqueJobs = deduplicateJobs(filteredJobs, existingHashes, existingUrls);
-    const batch = preRankJobs(uniqueJobs, scanConfig).slice(0, 25);
+    let filteredJobs: JobResult[];
+    try {
+      filteredJobs = await source.search(scanConfig);
+    } catch (serpErr) {
+      const message =
+        serpErr instanceof Error ? serpErr.message : "SerpAPI request failed.";
+      return NextResponse.json({ error: message }, { status: 502 });
+    }
 
-    if (hasServiceRole) {
+    if (hasServiceRole && source.lastRunStats.queriesSucceeded > 0) {
       await ensureResumesBucket(supabase).catch(() => {});
       await supabase.storage
         .from(RESUMES_BUCKET)
@@ -122,6 +127,9 @@ export async function POST() {
         )
         .catch(() => {});
     }
+
+    const uniqueJobs = deduplicateJobs(filteredJobs, existingHashes, existingUrls);
+    const batch = preRankJobs(uniqueJobs, scanConfig).slice(0, 15);
 
     const geminiApiKey = process.env.GEMINI_API_KEY;
     const matcher = geminiApiKey ? new JobMatcher(geminiApiKey) : null;
@@ -177,6 +185,8 @@ export async function POST() {
 
     return NextResponse.json({
       ok: true,
+      queriesSucceeded: source.lastRunStats.queriesSucceeded,
+      boardsDiscovered: source.lastRunStats.boardsDiscovered,
       matchedCount: filteredJobs.length,
       newUniqueCount: uniqueJobs.length,
       insertedCount: inserted.length,

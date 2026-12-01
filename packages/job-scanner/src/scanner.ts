@@ -1,6 +1,10 @@
 import { GoogleJobsSource } from "./sources/google-jobs";
 import { RSSFeedSource } from "./sources/rss-feeds";
-import { CompanyPageSource, type CompanyConfig } from "./sources/company-pages";
+import {
+  CompanyPageSource,
+  resolveBoardUrl,
+  type CompanyConfig,
+} from "./sources/company-pages";
 import {
   LinkedInEmailAlertsSource,
   type LinkedInAlertsOptions,
@@ -23,6 +27,7 @@ export interface JobScannerOptions {
 
 export class JobScanner {
   private sources: JobSource[] = [];
+  private serpApiSource: SerpAPISource | null = null;
 
   constructor(options: JobScannerOptions = {}) {
     this.sources.push(new CompanyPageSource(options.targetCompanies));
@@ -33,10 +38,18 @@ export class JobScanner {
       this.sources.push(new LinkedInEmailAlertsSource(options.gmail));
     }
 
-    // SerpAPI paid/optional multi-board upgrade remains preserved here when SERPAPI_KEY is configured
     if (options.serpApiKey) {
-      this.sources.push(new SerpAPISource(options.serpApiKey));
+      this.serpApiSource = new SerpAPISource(options.serpApiKey, {
+        excludeBoardUrls: (options.targetCompanies || []).map((c) =>
+          resolveBoardUrl(c.careerUrl)
+        ),
+      });
+      this.sources.push(this.serpApiSource);
     }
+  }
+
+  getSerpApiSource(): SerpAPISource | null {
+    return this.serpApiSource;
   }
 
   async scan(

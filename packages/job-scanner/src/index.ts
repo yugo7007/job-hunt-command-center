@@ -4,8 +4,17 @@ export {
   LinkedInEmailAlertsSource,
   type LinkedInAlertsOptions,
 } from "./sources/linkedin-alerts";
-export { SerpAPISource, type SerpAPIOptions } from "./sources/serpapi";
-export { discoverBoardUrlFromCareerPage } from "./sources/company-pages";
+export {
+  SerpAPISource,
+  type SerpAPIOptions,
+  type SerpAPIQuerySpec,
+  type SerpAPIRunStats,
+} from "./sources/serpapi";
+export {
+  discoverBoardUrlFromCareerPage,
+  fetchJobsFromBoardUrl,
+  resolveBoardUrl,
+} from "./sources/company-pages";
 export {
   isStaffingAgency,
   isChipDesignRole,

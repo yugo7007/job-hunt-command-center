@@ -282,7 +282,6 @@ async function main() {
     const allowSerp = await shouldRunSerpApiToday(supabase);
     if (allowSerp) {
       activeSerpApiKey = serpApiKey;
-      await recordSerpApiRun(supabase);
     }
   }
 
@@ -293,6 +292,11 @@ async function main() {
     includeLinkedInAlertStubs: process.env.INCLUDE_LINKEDIN_ALERT_STUBS === "true",
   });
   const newJobs = await scanner.scan(scanConfig, existingHashes, existingUrls);
+
+  const serpSource = scanner.getSerpApiSource();
+  if (serpSource && serpSource.lastRunStats.queriesSucceeded > 0) {
+    await recordSerpApiRun(supabase);
+  }
 
   if (newJobs.length === 0) {
     console.log("No new jobs to score or insert.");
