@@ -11,6 +11,8 @@ import type { JobResult, ScanConfig } from "./types";
 
 const RESUMES_BUCKET = "resumes";
 const BASE_RESUME_STORAGE_PATH = "base/base-resume.json";
+const SERPAPI_COOLDOWN_PATH = "meta/serpapi-last-run.json";
+const SERPAPI_COOLDOWN_MS = 22 * 60 * 60 * 1000; // Once per ~24h (safe for 100-250/mo free credits)
 
 const DEFAULT_CONFIG: ScanConfig = {
   keywords: [
@@ -134,6 +136,47 @@ async function loadCandidateProfile(
   return { profile: FALLBACK_CANDIDATE_PROFILE, isFullResume: false };
 }
 
+async function shouldRunSerpApiToday(supabase: SupabaseClient | null): Promise<boolean> {
+  if (process.env.FORCE_SERPAPI === "true") return true;
+  if (!supabase) return true;
+
+  try {
+    const { data, error } = await supabase.storage
+      .from(RESUMES_BUCKET)
+      .download(SERPAPI_COOLDOWN_PATH);
+    if (error || !data) return true;
+
+    const parsed = JSON.parse(await data.text()) as { lastRunAt?: string };
+    if (!parsed.lastRunAt) return true;
+
+    const elapsedMs = Date.now() - new Date(parsed.lastRunAt).getTime();
+    if (elapsedMs < SERPAPI_COOLDOWN_MS) {
+      const hoursAgo = (elapsedMs / (60 * 60 * 1000)).toFixed(1);
+      console.log(
+        `[SerpAPI] Daily cooldown active (last ran ${hoursAgo}h ago); skipping to preserve free-tier credits.`
+      );
+      return false;
+    }
+  } catch {
+    return true;
+  }
+
+  return true;
+}
+
+async function recordSerpApiRun(supabase: SupabaseClient | null): Promise<void> {
+  if (!supabase) return;
+  try {
+    await supabase.storage.from(RESUMES_BUCKET).upload(
+      SERPAPI_COOLDOWN_PATH,
+      Buffer.from(JSON.stringify({ lastRunAt: new Date().toISOString() }), "utf8"),
+      { contentType: "application/json", upsert: true }
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
 function heuristicScore(job: JobResult, config: ScanConfig): MatchResult {
   const text = `${job.title} ${job.description}`.toLowerCase();
   const terms = [
@@ -234,8 +277,17 @@ async function main() {
         }
       : undefined;
 
+  let activeSerpApiKey: string | undefined;
+  if (serpApiKey) {
+    const allowSerp = await shouldRunSerpApiToday(supabase);
+    if (allowSerp) {
+      activeSerpApiKey = serpApiKey;
+      await recordSerpApiRun(supabase);
+    }
+  }
+
   const scanner = new JobScanner({
-    serpApiKey,
+    serpApiKey: activeSerpApiKey,
     targetCompanies,
     gmail,
     includeLinkedInAlertStubs: process.env.INCLUDE_LINKEDIN_ALERT_STUBS === "true",

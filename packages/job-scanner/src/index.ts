@@ -4,6 +4,7 @@ export {
   LinkedInEmailAlertsSource,
   type LinkedInAlertsOptions,
 } from "./sources/linkedin-alerts";
+export { SerpAPISource, type SerpAPIOptions } from "./sources/serpapi";
 export { discoverBoardUrlFromCareerPage } from "./sources/company-pages";
 export {
   isStaffingAgency,

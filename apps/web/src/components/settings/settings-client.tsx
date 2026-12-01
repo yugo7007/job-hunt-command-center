@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Webhook,
   Linkedin,
+  Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -65,6 +66,7 @@ export function SettingsClient() {
   const [integrations, setIntegrations] = useState<IntegrationStatus | null>(null);
   const [telegramBusy, setTelegramBusy] = useState(false);
   const [gmailSyncing, setGmailSyncing] = useState(false);
+  const [serpapiSyncing, setSerpapiSyncing] = useState(false);
   const [discoveringCompanies, setDiscoveringCompanies] = useState(false);
   const [discoveredCompanies, setDiscoveredCompanies] = useState<DiscoveredCompany[]>([]);
   const [discoveredUrls, setDiscoveredUrls] = useState<Record<string, string>>({});
@@ -544,7 +546,7 @@ export function SettingsClient() {
                 { label: "Telegram Bot", ready: integrations?.telegram },
                 { label: "Gmail OAuth", ready: integrations?.gmail },
                 { label: "LinkedIn Email Alerts", ready: integrations?.linkedinAlerts },
-                { label: "SerpAPI (Saved Option)", ready: integrations?.serpapi, fallback: "Saved for later" },
+                { label: "SerpAPI (Google Jobs)", ready: integrations?.serpapi, fallback: "Add SERPAPI_KEY" },
               ].map((item) => (
                 <div
                   key={item.label}
@@ -647,6 +649,35 @@ export function SettingsClient() {
               >
                 <Linkedin className={`h-3.5 w-3.5 text-blue-400 ${discoveringCompanies ? "animate-pulse" : ""}`} />
                 {discoveringCompanies ? "Discovering Companies..." : "Discover Companies from LinkedIn"}
+              </button>
+
+              <button
+                type="button"
+                disabled={serpapiSyncing}
+                onClick={async () => {
+                  setSerpapiSyncing(true);
+                  try {
+                    const res = await fetch("/api/serpapi/sync", { method: "POST" });
+                    const data = (await res.json()) as {
+                      insertedCount?: number;
+                      matchedCount?: number;
+                      autoDismissedCount?: number;
+                      error?: string;
+                    };
+                    if (!res.ok) throw new Error(data.error || "SerpAPI scan failed.");
+                    toast.success(
+                      `SerpAPI scan complete: ${data.insertedCount ?? 0} added to New Matches (${data.matchedCount ?? 0} passed filters, ${data.autoDismissedCount ?? 0} auto-dismissed)`
+                    );
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "SerpAPI scan failed.");
+                  } finally {
+                    setSerpapiSyncing(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-50"
+              >
+                <Globe className={`h-3.5 w-3.5 text-emerald-400 ${serpapiSyncing ? "animate-spin" : ""}`} />
+                {serpapiSyncing ? "Scanning Google Jobs..." : "Run SerpAPI Israel Scan (2 credits)"}
               </button>
             </div>
           </div>
